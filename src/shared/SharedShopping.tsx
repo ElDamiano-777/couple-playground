@@ -1,3 +1,7 @@
+import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
+import { storeNames } from '../../supabase/functions/_shared/offerMatching';
+import { cheapestPacks, packLabel, packTotal, productKey, type Pack } from '../offers/purchasePlan';
+import { offerWeek, type Offer } from '../offers/useOffers';
 import { Symbol } from '../ui/Symbol';
 import { ProductIllustration, petFoodIllustrationName } from './ProductIllustration';
 import { useEffect, useState, type ReactNode } from "react";
@@ -13,10 +17,12 @@ export default function SharedShopping({
   state,
   initialCategory = null,
   offersStrip = null,
+  offers = [],
 }: {
   state: SharedShoppingState;
   initialCategory?: ShoppingItem[`category`] | null;
   offersStrip?: ReactNode;
+  offers?: Offer[];
 }) {
   const [mode, setMode] = useState<`poc` | `signin` | `signup`>(`poc`);
   const [resumeDraft, setResumeDraft] = useState(false);
@@ -294,15 +300,47 @@ export default function SharedShopping({
             const visible = state.items.filter(item => (filter === null || item.category === filter) && (!query || `${item.name} ${item.notes}`.toLocaleLowerCase().includes(query)));
             const active = visible.filter(item => !item.bought);
             const purchased = visible.filter(item => item.bought);
-            const prices = active.map(item => packPrice(item.name));
+            const today = offerWeek().today;
+            const prices = active.map(item => {
+              const packs = item.purchase_plan?.packs;
+              return packs?.length ? packs.some(pack => pack.to < today) ? null : packTotal(packs) / 100 : packPrice(item.name);
+            });
             const total = prices.reduce<number>((sum, price) => sum + (price ?? 0), 0);
             const unpriced = prices.filter(price => price === null).length;
-            const row = (item: ShoppingItem) => <div className={`shopping-list-row${item.bought ? ' is-bought' : ''}`} key={item.id}>
+            const row = (item: ShoppingItem, packs: Pack[] = item.purchase_plan?.packs ?? []) => <div className={`shopping-list-row${item.bought ? ' is-bought' : ''}`} key={item.id}>
               <input aria-label={item.bought ? `Return ${item.name} to active list` : `Mark ${item.name} as purchased`} type="checkbox" checked={item.bought} disabled={state.busy || !navigator.onLine} onChange={() => { void state.markBought(item).then(success => { if (success && !item.bought) setUndoItem(item); }); }} />
-              <button type="button" className="shopping-row-open" onClick={() => setDetail(item)}><span className="shopping-thumb" aria-hidden="true">{shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos) ? <img src={shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos)!} alt="" /> : <ProductIllustration name={item.pet_food_id ? petFoodIllustrationName(item.name, item.notes) : item.name} />}</span><span className="shopping-row-copy"><strong>{shoppingDisplayName(item)}</strong><small><span className="shopping-row-category" data-category={item.category.toLowerCase()}>{item.category}</span>{item.notes && <span className="shopping-row-details">{item.notes}</span>}</small></span></button>
+              <button type="button" className="shopping-row-open" onClick={() => setDetail(item)}><span className="shopping-thumb" aria-hidden="true">{shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos) ? <img src={shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos)!} loading="lazy" alt="" /> : <ProductIllustration name={item.pet_food_id ? petFoodIllustrationName(item.name, item.notes) : item.name} />}</span><span className="shopping-row-copy"><strong>{shoppingDisplayName(item)}</strong><small><span className="shopping-row-category" data-category={item.category.toLowerCase()}>{item.category}</span>{item.notes && <span className="shopping-row-details">{item.notes}</span>}</small>{packs.map(pack => <small key={pack.offerId}>{packLabel(pack, today)}</small>)}</span></button>
             </div>;
-            return <><h2 className="shopping-list-heading">Shopping list <span>{active.length}</span></h2>{total > 0 && <p className="shopping-total">Estimated total: <strong>≈ {euro(total)}</strong>{unpriced ? ` · ${unpriced} without price` : ''}</p>}<section className="shopping-active-list" aria-label="Items to buy">{active.length ? active.map(row) : <p className="shopping-empty">{query ? 'No items match your search.' : 'Your shopping list is empty.'}</p>}</section>
-              {purchased.length > 0 && <details className="purchased-list shopping-purchased" open={purchasedOpen} onToggle={event => setPurchasedOpen(event.currentTarget.open)}><summary>Purchased ({purchased.length})</summary><div className="shopping-active-list">{purchased.map(row)}</div></details>}</>;
+            const groups = new Map<string, Map<string, ReactNode[]>>();
+            for (const item of active) {
+              const plan = item.purchase_plan;
+              const stores = new Set(plan?.packs.map(pack => pack.store));
+              const storeKeys = stores.size && plan ? [...stores] : [null];
+              for (const store of storeKeys) {
+                const packs = store && plan ? plan.packs.filter(pack => pack.store === store) : [];
+                const label = store ? storeNames[store] : 'Noch ohne Laden';
+                const group = plan?.group ?? (item.category === 'Home' ? foodGroup(item.name) ?? 'Weitere Einkäufe' : item.category);
+                if (!groups.has(label)) groups.set(label, new Map());
+                const sections = groups.get(label)!;
+                if (!sections.has(group)) sections.set(group, []);
+                const current = plan?.packs ?? [];
+                const consistentProduct = current.every(pack => productKey(pack.title) === productKey(current[0].title) && productKey(pack.brand) === productKey(current[0].brand));
+                const suitable = offers.filter(offer => offer.valid_to >= today && (!consistentProduct || current.every(pack => productKey(pack.brand) === productKey(offer.brand) && productKey(pack.title) === productKey(offer.title))));
+                const alternative = plan?.need && current.length && store === current[0].store
+                  ? cheapestPacks({ name: item.name, amount: plan.need, text: '' }, suitable) : [];
+                const cheaper = alternative.length > 0 && packTotal(alternative) < packTotal(current) &&
+                  (new Set(alternative.map(pack => pack.store)).size !== stores.size || alternative.some(pack => !stores.has(pack.store)));
+                sections.get(group)!.push(<div key={item.id}>{row(item, packs)}
+                  {cheaper && <button type="button" className="text-action" disabled={state.busy} onClick={() => {
+                    if (!window.confirm(`Einkauf ändern?\n${alternative.map(pack => packLabel(pack, today)).join('\n')}\nGesamt ${euro(packTotal(alternative) / 100)}`)) return;
+                    void state.savePurchasePreview([{ name: item.name, notes: item.notes, plan: { ...plan!, packs: alternative }, existingId: item.id, existingNotes: item.notes, existingPlan: plan }]);
+                  }}>Günstigerer Einkauf: {euro(packTotal(alternative) / 100)}</button>}
+                </div>);
+              }
+            }
+            const sortedGroups = [...groups].sort(([a], [b]) => a === 'Noch ohne Laden' ? 1 : b === 'Noch ohne Laden' ? -1 : a.localeCompare(b, 'de'));
+            return <><h2 className="shopping-list-heading">Shopping list <span>{active.length}</span></h2>{total > 0 && <p className="shopping-total">Estimated total: <strong>≈ {euro(total)}</strong>{unpriced ? ` · ${unpriced} without price` : ''}</p>}<section className="shopping-active-list" aria-label="Items to buy">{active.length ? sortedGroups.map(([store, sections]) => <div key={store} className="shopping-store-group"><h3>{store}</h3>{[...sections].sort(([a], [b]) => a.localeCompare(b, 'de')).map(([group, rows]) => <div key={group}><h4>{group}</h4>{rows}</div>)}</div>) : <p className="shopping-empty">{query ? 'No items match your search.' : 'Your shopping list is empty.'}</p>}</section>
+              {purchased.length > 0 && <details className="purchased-list shopping-purchased" open={purchasedOpen} onToggle={event => setPurchasedOpen(event.currentTarget.open)}><summary>Purchased ({purchased.length})</summary><div className="shopping-active-list">{purchased.map(item => row(item))}</div></details>}</>;
           })()}
           {quickOpen && <QuickAdd category={filter ?? 'Home'} dashboard state={state} onClose={() => setQuickOpen(false)} />}
           {detail && <ShoppingItemDetail item={detail} photo={shoppingPhoto(detail, state.favoritePhotos, state.petFoodPhotos)} addedBy={detail.created_by === state.session.user.id ? 'You' : detail.created_by ? 'Your partner' : 'A former member'} onClose={() => setDetail(null)} onEdit={() => { state.startEdit(detail); setDetail(null); }} onDelete={() => { if (window.confirm(`Remove “${detail.name}” from your shared list?`)) void state.remove(detail).then(success => { if (success) setDetail(null); }); }} busy={state.busy} />}

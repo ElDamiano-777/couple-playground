@@ -120,3 +120,6 @@
 .shopping-list-heading { display: flex; align-items: center; gap: 8px; margin: 12px 0 7px; font-size: 18px; }
 .shopping-list-heading span { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 8px; background: #eee5f2; color: #735086; font: 700 11px/1 system-ui, sans-serif; }
 :root[data-theme="dark"] .shopping-list-heading span { background: #352d3c; color: #d6bbeb; }
+
+.shopping-store-group h3{margin:12px 0 6px;font-size:1.1rem}
+.shopping-store-group h4{margin:8px 0 4px;font-size:.85rem}

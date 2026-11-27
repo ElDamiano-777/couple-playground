@@ -7,7 +7,7 @@ export type RecipeCost = { total: number; perServing: number | null; missing: nu
 const keyIndex = products.flatMap(product => product.keys.map(key => ({ key, product }))).sort((a, b) => b.key.length - a.key.length);
 const letter = /[a-zäöüß]/;
 
-function findProduct(name: string): Product | null {
+export function findProduct(name: string): Product | null {
   for (const { key, product } of keyIndex) {
     let from = name.indexOf(key);
     while (from !== -1) {

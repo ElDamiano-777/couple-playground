@@ -90,3 +90,15 @@
 :root[data-theme="dark"] :is(.offers-strip-badge, .offers-icon) { background: var(--n-primary-container); }
 :root[data-theme="dark"] .home-offer { border-top-color: var(--n-hairline); }
 :root[data-theme="dark"] .offer-import-row input:not([type=checkbox]) { background: var(--n-high); border-color: var(--n-hairline); color: var(--n-text); }
+
+.offer-art:has(img){position:relative}
+.offer-art img{width:100%;height:100%;object-fit:contain;border-radius:10px}
+.offer-art small{position:absolute;bottom:0;inset-inline:0;background:#fff;color:#332b36;font-size:9px;text-align:center}
+.offer-recipes,.offer-catalog{margin-block:20px}
+.offer-catalog>summary,.offer-recipe>summary{cursor:pointer;font-weight:700;padding:12px 4px}
+.offer-recipe{border-bottom:1px solid currentColor;margin-block:8px;padding-block:4px}
+.offer-recipe label,.offer-preview-items small{display:block}
+.offer-recipes input[type=number]{max-width:5rem}
+.offer-recipe fieldset{margin-block:10px}
+.offer-preview-items .offer-brochure{display:grid;gap:5px}
+.offer-preview-items input:not([type=checkbox]){max-width:100%}

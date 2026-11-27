@@ -1,5 +1,6 @@
 import webpush from 'npm:web-push@3.6.7';
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
+import { foodGroup } from '../_shared/foodOffers.ts';
 import { matchFavorites, weeklyOfferMessage, type MatchableOffer } from '../_shared/offerMatching.ts';
 
 type Event = { id: string; household_id: string; actor_id: string | null; kind: 'item_added' | 'item_purchased' | 'task_added'; item_name: string; created_at: string; processed_at: string | null };
@@ -96,12 +97,12 @@ async function sendOfferDigests() {
     if (local.weekday !== 1 || local.time !== '08:00') continue;
     const weekEnd = new Date(`${local.date}T12:00:00Z`); weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
     const [favorites, offers, rejections] = await Promise.all([
-      admin.from('shopping_favorites').select('id,name,brand').eq('household_id', pref.household_id),
-      admin.from('offers').select('id,store,title,brand,price_cents').gte('valid_to', local.date).lte('valid_from', weekEnd.toISOString().slice(0, 10)).or(`household_id.is.null,household_id.eq.${pref.household_id}`).range(0, 4999),
-      admin.from('offer_match_rejections').select('favorite_id,offer_key').eq('household_id', pref.household_id),
+      admin.from('shopping_favorites').select('id,name,brand,flavor').eq('household_id', pref.household_id).neq('category', 'Pets'),
+      admin.from('offers').select('id,store,title,brand,price_cents,category').gte('valid_to', local.date).lte('valid_from', weekEnd.toISOString().slice(0, 10)).or(`household_id.is.null,household_id.eq.${pref.household_id}`).range(0, 4999),
+      admin.from('offer_match_rejections').select('favorite_id,offer_key,confirmed').eq('household_id', pref.household_id),
     ]);
     if (favorites.error || offers.error || rejections.error) continue;
-    const message = weeklyOfferMessage(matchFavorites(offers.data as MatchableOffer[], favorites.data ?? [], rejections.data ?? []));
+    const message = weeklyOfferMessage(matchFavorites((offers.data as (MatchableOffer & { category: string })[]).filter(offer => foodGroup(offer.title, offer.brand, offer.category)), favorites.data ?? [], rejections.data ?? []));
     if (!message) continue;
     const subscriptions = await admin.from('push_subscriptions').select('*').eq('user_id', pref.user_id);
     for (const subscription of subscriptions.data as Subscription[] ?? []) {

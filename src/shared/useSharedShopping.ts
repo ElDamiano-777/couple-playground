@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import type { PurchasePlan } from '../offers/purchasePlan';
 import config from "../../app.config.json";
 import { supabase, pocAccounts, type PocUsername } from "./client";
 import { formatPetFoodDetails, type PetFoodForShopping } from "./usePetFoodShopping";
@@ -13,8 +14,19 @@ export type ShoppingItem = {
   pet_food_id: string | null;
   category: `Home` | `Kids` | `Pets`;
   bought: boolean;
+  purchase_plan?: PurchasePlan | null;
   created_by: string | null;
   created_at: string;
+};
+
+export type PurchaseChange = {
+  name: string;
+  notes: string;
+  favoriteId?: string;
+  plan: PurchasePlan;
+  existingId?: string;
+  existingNotes?: string;
+  existingPlan?: PurchasePlan | null;
 };
 
 export type QuickItem = { id: string; name: string; notes: string; favoriteId?: string; favoritePhoto?: string | null; petFoodId?: string; petFoodPhoto?: string | null };
@@ -450,18 +462,24 @@ export function useSharedShopping() {
       }
       await refresh();
     });
-  // One tap from the Offers page: a normal Home item whose notes keep store, price and date.
-  const addOffer = (name: string, notes: string) =>
+  const savePurchasePreview = (changes: PurchaseChange[]) =>
     perform(async () => {
-      if (!household || !navigator.onLine) throw new Error(`Offline`);
-      if (items.some(item => !item.bought && itemKey(item.category, item.name) === itemKey(`Home`, name)))
-        throw new Error(`Already active in your shared list`);
-      const result = await supabase.from(`shopping_items`).insert({ household_id: household, category: `Home`, name: name.trim(), notes: notes.trim() }).select().single();
-      if (result.error || !result.data) throw result.error ?? new Error(`No saved item`);
+      if (!household || !changes.length || !navigator.onLine) throw new Error('Offline');
+      const result = await supabase.rpc('save_purchase_preview', { changes });
+      if (result.error) {
+        if (result.error.code === '23505' || result.error.message === 'Recipe shopping list changed') {
+          await refresh();
+          throw new Error('Recipe shopping list changed');
+        }
+        throw result.error;
+      }
       if (currentUser.current !== userId) return;
-      ++requestVersion.current;
-      setItems(previous => [result.data as ShoppingItem, ...previous]);
-      setNotice(`Added ${name.trim()} to your shared list.`);
+      try {
+        await refresh();
+        setNotice('Shopping list updated.');
+      } catch {
+        setNotice('Einkauf gespeichert. Liste zum Anzeigen neu laden.');
+      }
     });
   const addPetFood = (food: PetFoodForShopping) =>
     perform(async () => {
@@ -605,7 +623,7 @@ export function useSharedShopping() {
     addRecipeIngredients,
     addRecipeSelection,
     addPetFood,
-    addOffer,
+    savePurchasePreview,
     edit,
     startEdit: (item: ShoppingItem) => setEdit({ id: item.id, name: item.name, notes: item.notes ?? ``, category: item.category }),
     setEditName: (name: string) => setEdit(previous => previous && ({ ...previous, name })),

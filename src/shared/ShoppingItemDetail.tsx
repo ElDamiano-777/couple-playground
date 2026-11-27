@@ -1,3 +1,5 @@
+import { packLabel } from '../offers/purchasePlan';
+import { offerWeek } from '../offers/useOffers';
 import type { ShoppingItem } from './useSharedShopping';
 import { ProductIllustration, petFoodIllustrationName } from './ProductIllustration';
 
@@ -26,6 +28,7 @@ export default function ShoppingItemDetail({ item, photo, onClose, onEdit, onDel
       <dl>
         {brand && <><dt>Brand</dt><dd>{brand}</dd></>}
         {quantity && <><dt>Quantity</dt><dd>{quantity}</dd></>}
+        {!!item.purchase_plan?.packs.length && <><dt>Einkaufsplan</dt><dd>{item.purchase_plan.packs.map(pack => <div key={pack.offerId}>{packLabel(pack, offerWeek().today)}</div>)}</dd></>}
         {item.notes && <><dt>Notes</dt><dd className="shopping-item-notes">{item.notes}</dd></>}
         <dt>Category</dt><dd>{item.category}</dd>
         {addedBy && <><dt>Added by</dt><dd>{addedBy}</dd></>}

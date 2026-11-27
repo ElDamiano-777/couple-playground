@@ -73,7 +73,7 @@ export default function HouseholdPreview({ page, navigate, shopping, family, col
   if (page === `date-events`) return <Events key={`${shopping.session?.user.id ?? ''}:${shopping.household ?? ''}`}
     ready={!!shopping.session && !!shopping.household} loading={!shopping.authReady || shopping.loading} signedIn={!!shopping.session} onBack={onBack} onSignIn={() => navigate('shopping')} />;
 
-  if (page === `offers`) return <Offers offers={offers} shopping={shopping} onBack={onBack} backLabel={backLabel} />;
+  if (page === `offers`) return <Offers key={shopping.household ?? "public"} offers={offers} shopping={shopping} recipes={collections.entries.filter(entry => entry.kind === "recipe")} recipesLoading={!!shopping.household && collections.loading} onBack={onBack} backLabel={backLabel} />;
 
   if (page === `home`) return <Dashboard key={`${shopping.session?.user.id ?? 'guest'}:${shopping.household ?? ''}`} navigate={navigate} shopping={shopping} offers={offers} meals={meals} tasks={tasks} collections={collections} onShoppingCategory={onShoppingCategory} onDinner={meal => { setDinnerToOpen(meal); navigate('meals'); }} onPlan={meal => { setDinnerToPlan(meal); navigate('meals'); }} onTask={task => { setTaskToOpen(task); navigate('tasks'); }} onAddTask={() => { setAddTask(true); navigate('tasks'); }} />;
 
@@ -88,7 +88,7 @@ export default function HouseholdPreview({ page, navigate, shopping, family, col
 
   return <div className="household-preview">
     {[`tasks`, `expenses`, `calendar`, `children`, `wishlist`, `memories`].includes(page) && <button className="text-action navigation-back" onClick={onBack}>← {backLabel}</button>}
-    {page === `shopping` ? <SharedShopping state={shopping} initialCategory={shoppingCategory} offersStrip={<OffersStrip offers={offers} onOpen={() => navigate('offers')} />} />
+    {page === `shopping` ? <SharedShopping state={shopping} offers={offers.offers} initialCategory={shoppingCategory} offersStrip={<OffersStrip offers={offers} onOpen={() => navigate('offers')} />} />
       : page === `pets` ? <Pets onBack={onBack} backLabel={backLabel} key={`${family.userId}:${family.household}`} state={family} onSignIn={() => navigate(`shopping`)} />
       : page === `children` ? <FamilyProfiles state={family} fixedKind="child" onSignIn={() => navigate(`shopping`)} />
       : page === `recipes` ? <Recipes onBack={onBack} backLabel={backLabel} key={`${collections.userId}:${collections.household}`} state={collections} shopping={shopping} sharedRecipe={sharedRecipe} onClearSharedRecipe={onClearSharedRecipe} onSignIn={() => navigate(`shopping`)} />

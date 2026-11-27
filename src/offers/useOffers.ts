@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
 import { supabase } from '../shared/client';
 import { matchFavorites, offerKey, type FavoriteMatch, type MatchRejection, type StoreId } from '../../supabase/functions/_shared/offerMatching';
 
@@ -17,10 +18,10 @@ export type Offer = {
   valid_from: string;
   valid_to: string;
 };
-export type OfferFavorite = { id: string; name: string; brand: string; quantity: string; category: string };
+export type OfferFavorite = { id: string; name: string; brand: string; quantity: string; size?: string; flavor?: string; category: string };
 export type ImportRun = { store: StoreId; status: 'running' | 'ok' | 'failed'; started_at: string; finished_at: string | null };
 export type OfferMatch = FavoriteMatch<Offer, OfferFavorite>;
-export type ScreenshotOffer = { title: string; price_cents: number };
+export type ScreenshotOffer = { title: string; price_cents: number; brand?: string; quantity_text?: string };
 
 export const automaticStores: StoreId[] = ['kaufland', 'aldi_sued'];
 export const screenshotStores: StoreId[] = ['lidl', 'rewe', 'netto', 'edeka'];
@@ -46,16 +47,15 @@ export function offerWeek(now = new Date()) {
   return { today: isoDate(now), monday: isoDate(monday), sunday: isoDate(sunday) };
 }
 
-// The same Product can be imported for two overlapping periods; show the one valid now.
-function currentOffers(rows: Offer[], today: string) {
-  const byProduct = new Map<string, Offer>();
+function currentOffers(rows: Offer[], today: string, sunday = offerWeek().sunday) {
+  const distinct = new Map<string, Offer>();
   for (const row of rows) {
-    const key = offerKey(row);
-    const known = byProduct.get(key);
-    const live = (offer: Offer) => offer.valid_from <= today;
-    if (!known || (live(row) && !live(known)) || (live(row) === live(known) && row.price_cents < known.price_cents)) byProduct.set(key, row);
+    const category = foodGroup(row.title, row.brand, row.category);
+    if (!category || row.valid_to < today || row.valid_from > sunday) continue;
+    const key = JSON.stringify([offerKey(row), row.quantity_text, row.price_cents, row.regular_price_cents, row.base_price_text, row.valid_from, row.valid_to]);
+    if (!distinct.has(key) || row.origin === 'screenshot') distinct.set(key, { ...row, category });
   }
-  return [...byProduct.values()];
+  return [...distinct.values()];
 }
 
 async function loadAllOffers(sunday: string, today: string) {
@@ -80,6 +80,7 @@ export function useOffers(userId: string | undefined, household: string | null, 
   const [error, setError] = useState('');
   const scope = `${userId ?? ''}:${household ?? ''}`;
   const current = useRef(scope);
+  const loadedScope = useRef<string | null>(null);
   current.current = scope;
 
   const load = useCallback(async () => {
@@ -90,11 +91,12 @@ export function useOffers(userId: string | undefined, household: string | null, 
       const [offers, latestRuns, favoriteRows, rejectionRows] = await Promise.all([
         loadAllOffers(sunday, today),
         supabase.from('offer_import_runs').select('store,status,started_at,finished_at').order('started_at', { ascending: false }).limit(20),
-        household ? supabase.from('shopping_favorites').select('id,name,brand,quantity,category').eq('household_id', household) : Promise.resolve({ data: [], error: null }),
-        household ? supabase.from('offer_match_rejections').select('favorite_id,offer_key').eq('household_id', household) : Promise.resolve({ data: [], error: null }),
+        household ? supabase.from('shopping_favorites').select('id,name,brand,quantity,size,flavor,category').eq('household_id', household) : Promise.resolve({ data: [], error: null }),
+        household ? supabase.from('offer_match_rejections').select('*').eq('household_id', household) : Promise.resolve({ data: [], error: null }),
       ]);
       if (current.current !== requested) return;
       if (latestRuns.error || favoriteRows.error || rejectionRows.error) throw latestRuns.error ?? favoriteRows.error ?? rejectionRows.error;
+      loadedScope.current = requested;
       setRows(currentOffers(offers, today));
       setRuns(latestRuns.data as ImportRun[]);
       setFavorites(favoriteRows.data as OfferFavorite[]);
@@ -115,11 +117,19 @@ export function useOffers(userId: string | undefined, household: string | null, 
     if (!active) return;
     void load();
     const refresh = () => { if (!document.hidden) void load(); };
+    let date = offerWeek().today;
+    const timer = window.setInterval(() => {
+      const today = offerWeek().today;
+      if (today === date || document.hidden) return;
+      date = today;
+      refresh();
+    }, 60_000);
     window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
+    return () => { window.removeEventListener('focus', refresh); window.clearInterval(timer); };
   }, [active, load]);
 
-  const matches = useMemo(() => matchFavorites(rows, favorites, rejections), [rows, favorites, rejections]);
+  const inScope = loadedScope.current === scope;
+  const matches = useMemo(() => inScope ? matchFavorites(rows, favorites.filter(favorite => favorite.category !== 'Pets'), rejections) : [], [inScope, rows, favorites, rejections]);
   // Latest finished or running import per automatic Store.
   const latestRun = useMemo(() => Object.fromEntries(automaticStores.map(store => [store, runs.find(run => run.store === store) ?? null])) as Record<StoreId, ImportRun | null>, [runs]);
 
@@ -131,34 +141,42 @@ export function useOffers(userId: string | undefined, household: string | null, 
   }
 
   const saveFavorite = (offer: Offer) => mutate(async () => {
-    const result = await supabase.from('shopping_favorites').insert({ household_id: household, category: 'Home', name: offer.title.slice(0, 200), brand: offer.brand.slice(0, 150), quantity: offer.quantity_text.slice(0, 150) }).select('id,name,brand,quantity,category').single();
+    const result = await supabase.from('shopping_favorites').insert({ household_id: household, category: 'Home', name: offer.title.slice(0, 200), brand: offer.brand.slice(0, 150), quantity: offer.quantity_text.slice(0, 150) }).select('id,name,brand,quantity,size,flavor,category').single();
     if (result.error || !result.data) { setError(result.error?.code === '23505' ? 'This product is already in your favorites.' : 'Could not save the favorite. Please try again.'); return false; }
+    if (current.current !== scope) return false;
     setFavorites(previous => [...previous, result.data as OfferFavorite]);
     return true;
   });
 
-  const rejectMatch = (match: OfferMatch) => mutate(async () => {
-    const rejection = { favorite_id: match.favorite.id, offer_key: offerKey(match.offer) };
+  const decideMatch = (match: OfferMatch, confirmed: boolean) => mutate(async () => {
+    const rejection = { favorite_id: match.favorite.id, offer_key: offerKey(match.offer), confirmed };
     const result = await supabase.from('offer_match_rejections').insert({ household_id: household, ...rejection });
-    if (result.error && result.error.code !== '23505') { setError('Could not hide this match. Please try again.'); return false; }
+    if (result.error?.code === '23505') { await load(); return true; }
+    if (result.error) { setError('Could not save this decision. Please try again.'); return false; }
+    if (current.current !== scope) return false;
     setRejections(previous => [...previous, rejection]);
     return true;
   });
 
   const saveScreenshotOffers = (store: StoreId, items: ScreenshotOffer[], validFrom: string, validTo: string) => mutate(async () => {
-    const result = await supabase.from('offers').insert(items.map(item => ({ store, household_id: household, title: item.title.trim().slice(0, 200), price_cents: item.price_cents, valid_from: validFrom, valid_to: validTo, category: 'From brochure screenshot' }))).select(columns);
+    if (items.some(item => !foodGroup(item.title, item.brand))) { setError('Only recognizable food and drinks can be saved.'); return false; }
+    const result = await supabase.from('offers').insert(items.map(item => ({ store, household_id: household, title: item.title.trim().slice(0, 200), brand: item.brand?.trim().slice(0, 120) ?? '', quantity_text: item.quantity_text?.trim().slice(0, 160) ?? '', price_cents: item.price_cents, valid_from: validFrom, valid_to: validTo, category: foodGroup(item.title, item.brand) }))).select(columns);
     if (result.error) { setError('Could not save these offers. Check the prices and dates, then try again.'); return false; }
-    setRows(previous => currentOffers([...previous, ...result.data as Offer[]], offerWeek().today));
+    if (current.current !== scope) return false;
+    const added = currentOffers(result.data as Offer[], offerWeek().today);
+    setRows(previous => [...previous, ...added]);
+    void load();
     return true;
   });
 
   const removeOffer = (offer: Offer) => mutate(async () => {
     const result = await supabase.from('offers').delete().eq('id', offer.id).eq('origin', 'screenshot');
     if (result.error) { setError('Could not remove this offer. Please try again.'); return false; }
+    if (current.current !== scope) return false;
     setRows(previous => previous.filter(row => row.id !== offer.id));
     return true;
   });
 
-  return { offers: rows, favorites, matches, latestRun, loading: loading && !loaded, loaded, busy, error, reload: load, saveFavorite, rejectMatch, saveScreenshotOffers, removeOffer };
+  return { offers: inScope ? rows : [], favorites: inScope ? favorites : [], matches, latestRun, loading: loading && !loaded, loaded, busy, error, reload: load, saveFavorite, decideMatch, saveScreenshotOffers, removeOffer };
 }
 export type OffersState = ReturnType<typeof useOffers>;
