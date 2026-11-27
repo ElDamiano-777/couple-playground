@@ -3,6 +3,9 @@ import { ProductIllustration } from '../shared/ProductIllustration';
 import type { FolderEntry } from '../collections/useFolderEntries';
 import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
 import { supabase } from '../shared/client';
+import { offerThumbnail } from './offerThumbnail';
+import OfferGroups from './OfferGroups';
+import type { MealPlanState } from '../meals/useMealPlan';
 import PurchasePreview from './PurchasePreview';
 import RecipeRecommendations from './RecipeRecommendations';
 import { hasPriceCondition, offerPack, parseAmount, productKey } from './purchasePlan';
@@ -30,10 +33,12 @@ const sameText = (a: string, b: string) => a.trim().toLocaleLowerCase('de-DE') =
 function OfferArt({ offer, favorite, household }: { offer: Offer; favorite?: OfferMatch['favorite']; household: string | null }) {
   const node = useRef<HTMLSpanElement>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const source = offer.photo && failedPhoto !== offer.photo ? offer.photo : null;
   const id = favorite?.id;
   const favoriteSize = favorite?.size || favorite?.quantity;
   useEffect(() => {
-    if (!id || !household || !node.current) return;
+    if (source || !id || !household || !node.current) return;
     let active = true;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -43,8 +48,10 @@ function OfferArt({ offer, favorite, household }: { offer: Offer; favorite?: Off
     }, { rootMargin: '150px' });
     observer.observe(node.current);
     return () => { active = false; observer.disconnect(); };
-  }, [household, id]);
-  return <span className="offer-art" ref={node}>{photo
+  }, [household, id, source]);
+  return <span className="offer-art" ref={node}>{source
+    ? <img src={source} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedPhoto(source)} alt={offer.title} />
+    : photo
     ? <><img src={photo} loading="lazy" onError={() => setPhoto(null)} alt="" />{(!offer.quantity_text || !favoriteSize || productKey(offer.quantity_text) !== productKey(favoriteSize)) && <small>Euer Favoritenfoto</small>}</>
     : <ProductIllustration name={offer.title} />}</span>;
 }
@@ -84,11 +91,12 @@ function OfferCard({ offer, offers, shopping, match, preview }: {
   </article>;
 }
 
-type Draft = OfferCandidate & { keep: boolean; price: string; brand: string; quantity: string };
+type Draft = OfferCandidate & { keep: boolean; price: string; brand: string; quantity: string; photo?: string };
 
 function ScreenshotImport({ store, offers, onClose }: { store: StoreId; offers: OffersState; onClose: () => void }) {
   const week = offerWeek();
   const [reading, setReading] = useState(false);
+  const [photoPending, setPhotoPending] = useState(false);
   const [message, setMessage] = useState('');
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const saturday = new Date(`${week.sunday}T12:00:00`); saturday.setDate(saturday.getDate() - 1);
@@ -109,10 +117,17 @@ function ScreenshotImport({ store, offers, onClose }: { store: StoreId; offers: 
   const chosen = drafts?.filter(draft => draft.keep) ?? [];
   async function save() {
     if (!chosen.length || chosen.some(draft => !valid(draft)) || to < from) return;
-    const items = chosen.map(draft => ({ title: draft.title, brand: draft.brand, quantity_text: draft.quantity, price_cents: Math.round(Number(draft.price.trim().replace(',', '.')) * 100) }));
+    const items = chosen.map(draft => ({ title: draft.title, brand: draft.brand, quantity_text: draft.quantity, photo: draft.photo, price_cents: Math.round(Number(draft.price.trim().replace(',', '.')) * 100) }));
     if (await offers.saveScreenshotOffers(store, items, from, to)) onClose();
   }
   const update = (index: number, change: Partial<Draft>) => setDrafts(previous => previous && previous.map((draft, position) => position === index ? { ...draft, ...change } : draft));
+  async function selectPhoto(index: number, file?: File) {
+    if (!file) return;
+    setPhotoPending(true); setMessage('');
+    try { update(index, { photo: await offerThumbnail(file) }); }
+    catch { setMessage('Dieses Produktfoto konnte nicht verkleinert werden.'); }
+    finally { setPhotoPending(false); }
+  }
   return <div className="shopping-detail-overlay"><section className="shopping-detail-card offer-import" role="dialog" aria-modal="true" aria-labelledby="offer-import-title">
     <h2 id="offer-import-title">{storeNames[store]} brochure</h2>
     {!drafts && <>
@@ -128,19 +143,22 @@ function ScreenshotImport({ store, offers, onClose }: { store: StoreId; offers: 
         <input aria-label="Price in euro" inputMode="decimal" value={draft.price} onChange={event => update(index, { price: event.target.value })} />
         <input aria-label="Brand" placeholder="Marke" value={draft.brand} maxLength={120} onChange={event => update(index, { brand: event.target.value })} />
         <input aria-label="Pack size" placeholder="Packung, z. B. 250 g" value={draft.quantity} maxLength={160} onChange={event => update(index, { quantity: event.target.value })} />
+        <label className="offer-photo-upload">{draft.photo ? <img src={draft.photo} alt="Produktvorschau" /> : 'Produktfoto hinzufügen'}
+          <input type="file" accept="image/*" disabled={photoPending || offers.busy} aria-label={`Produktfoto für ${draft.title}`} onChange={event => void selectPhoto(index, event.target.files?.[0])} />
+        </label>
         {!foodGroup(draft.title, draft.brand) && <small>Kein Lebensmittel erkannt</small>}
       </div>)}</div>
       <div className="offer-import-dates"><label>Valid from<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label><label>until<input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} /></label></div>
     </>}
     {(message || offers.error) && <p className="feedback error-message" role="alert">{message || offers.error}</p>}
     <div className="shopping-edit-actions">
-      {drafts && <button type="button" className="primary" disabled={offers.busy || !chosen.length || chosen.some(draft => !valid(draft)) || to < from} onClick={() => void save()}>Save {chosen.length} {chosen.length === 1 ? 'offer' : 'offers'}</button>}
+      {drafts && <button type="button" className="primary" disabled={offers.busy || photoPending || !chosen.length || chosen.some(draft => !valid(draft)) || to < from} onClick={() => void save()}>Save {chosen.length} {chosen.length === 1 ? 'offer' : 'offers'}</button>}
       <button type="button" className="text-action" disabled={offers.busy || reading} onClick={onClose}>Cancel</button>
     </div>
   </section></div>;
 }
 
-export default function Offers({ offers, shopping, recipes, recipesLoading, onBack, backLabel }: { offers: OffersState; shopping: SharedShoppingState; recipes: FolderEntry[]; recipesLoading: boolean; onBack: () => void; backLabel: string }) {
+export default function Offers({ offers, shopping, recipes, recipesLoading, meals, onBack, backLabel }: { offers: OffersState; shopping: SharedShoppingState; recipes: FolderEntry[]; recipesLoading: boolean; meals: MealPlanState; onBack: () => void; backLabel: string }) {
   const [purchase, setPurchase] = useState<PurchaseChange[] | null>(null);
   const [catalog, setCatalog] = useState(false);
   const [personalShown, setPersonalShown] = useState(12);
@@ -151,6 +169,8 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, onBa
   const query = search.trim().toLocaleLowerCase('de-DE');
   const visible = (offer: Offer) => (!store || offer.store === store) && (!query || `${offer.brand} ${offer.title} ${offer.category}`.toLocaleLowerCase('de-DE').includes(query));
   const matches = offers.matches;
+  const favorites = matches.filter(match => match.confidence === 'sure');
+  const suggestions = matches.filter(match => match.confidence !== 'sure');
   const byOffer = useMemo(() => {
     const map = new Map<string, OfferMatch>();
     for (const match of matches) if (!map.has(match.offer.id)) map.set(match.offer.id, match);
@@ -160,7 +180,7 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, onBa
   const counts = useMemo(() => Object.fromEntries(stores.map(id => [id, offers.offers.filter(offer => offer.store === id).length])) as Record<StoreId, number>, [offers.offers]);
   const failed = automaticStores.filter(id => (!store || store === id) && offers.latestRun[id]?.status === 'failed');
   const missing = screenshotStores.filter(id => (!store || store === id) && !counts[id]);
-  let lastCategory = '';
+
   return <section className="preview-page offers-page">
     <button className="text-action navigation-back" onClick={onBack}>← {backLabel}</button>
     <p className="eyebrow">This week in Düren</p>
@@ -171,23 +191,23 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, onBa
     {!shopping.household && <p className="notice">Sign in on the Shopping page to add offers to your list or save favorites.</p>}
     {failed.map(id => <p className="notice" key={id}>{storeNames[id]} offers could not be updated this time. They will try again at the next update.</p>)}
     {offers.loading && <p className="home-empty">Loading this week’s offers…</p>}
-    <section aria-labelledby="offer-favorites-title"><h2 className="offer-heading" id="offer-favorites-title">Eure Favoriten im Angebot <span>{matches.filter(match => match.confidence === 'sure').length}</span></h2>
-      {matches.length ? <div className="offer-list">{matches.slice(0, personalShown).map(match => <OfferCard key={`${match.favorite.id}:${match.offer.id}`} offer={match.offer} match={match} offers={offers} shopping={shopping} preview={setPurchase} />)}</div> : <p className="home-empty">Noch keine passenden Favoritenangebote.</p>}
-      {matches.length > personalShown && <button type="button" className="offer-more" onClick={() => setPersonalShown(value => value + pageSize)}>Mehr Favoriten und Alternativen</button>}
+    <section aria-labelledby="offer-favorites-title">
+      <h2 className="offer-heading" id="offer-favorites-title">Eure Favoriten im Angebot <span>{favorites.length}</span></h2>
+      {favorites.length ? <OfferGroups entries={favorites.slice(0, personalShown)} offerFor={match => match.offer} render={match => <OfferCard key={`${match.favorite.id}:${match.offer.id}`} offer={match.offer} match={match} offers={offers} shopping={shopping} preview={setPurchase} />} />
+        : <p className="home-empty">Keine bestätigten Favoriten im Angebot.</p>}
+      {favorites.length > personalShown && <button type="button" className="offer-more" onClick={() => setPersonalShown(value => value + pageSize)}>Mehr Favoriten</button>}
+      {suggestions.length > 0 && <details className="offer-catalog"><summary>Ähnliche Angebote prüfen ({suggestions.length})</summary>
+        <OfferGroups entries={suggestions} offerFor={match => match.offer} render={match => <OfferCard key={`${match.favorite.id}:${match.offer.id}`} offer={match.offer} match={match} offers={offers} shopping={shopping} preview={setPurchase} />} />
+      </details>}
     </section>
-    <RecipeRecommendations recipes={recipes} offers={offers.offers} matches={matches} loading={recipesLoading} canShop={!!shopping.household} preview={setPurchase} />
+    <RecipeRecommendations recipes={recipes} offers={offers.offers} matches={matches} loading={recipesLoading} meals={meals} shopping={shopping} preview={setPurchase} />
     {offers.loaded && <details className="offer-catalog" onToggle={event => setCatalog(event.currentTarget.open)}>
       <summary>Alle Lebensmittelangebote ({offers.offers.length})</summary>
       {catalog && <>
     <label className="shopping-search-label" htmlFor="offer-search">Search offers</label>
     <div className="shopping-search offer-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="offer-search" type="search" placeholder="Search offers, e.g. Milch" value={search} onChange={event => { setSearch(event.target.value); setShown(pageSize); }} /></div>
     <div className="offer-stores" role="group" aria-label="Stores">{([null, ...stores] as const).map(id => <button type="button" key={id ?? 'all'} aria-pressed={store === id} onClick={() => { setStore(id); setShown(pageSize); }}>{id ? storeNames[id] : 'All'}<small>{id ? counts[id] : offers.offers.length}</small></button>)}</div>
-      {list.length ? <div className="offer-list">{list.slice(0, shown).map(offer => {
-        const section = `${storeNames[offer.store]} · ${offer.category}`;
-        const heading = section !== lastCategory ? section : '';
-        lastCategory = section;
-        return <div key={offer.id}>{heading && <h3 className="offer-category">{heading}</h3>}<OfferCard offer={offer} offers={offers} shopping={shopping} match={byOffer.get(offer.id)} preview={setPurchase} /></div>;
-      })}</div> : <p className="home-empty">Keine passenden Lebensmittelangebote.</p>}
+      {list.length ? <OfferGroups entries={list.slice(0, shown)} offerFor={offer => offer} render={offer => <OfferCard key={offer.id} offer={offer} offers={offers} shopping={shopping} match={byOffer.get(offer.id)} preview={setPurchase} />} /> : <p className="home-empty">Keine passenden Lebensmittelangebote.</p>}
       {list.length > shown && <button type="button" className="offer-more" onClick={() => setShown(value => value + pageSize)}>Mehr anzeigen ({list.length - shown})</button>}
       </>}
     </details>}

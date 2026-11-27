@@ -49,13 +49,34 @@ export function useMealPlan({ userId, household }: { userId?: string; household:
     } catch { setError(failure); return false; }
     finally { setBusy(false); }
   };
+  const addRecipeDinner = async (recipeId: string, week: string, dayIndex: number) => {
+    if (!household || busy || !navigator.onLine) return false;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await supabase.rpc('add_offer_recipe_dinner', {
+        p_recipe_id: recipeId, p_week_start: week, p_day_index: dayIndex,
+      });
+      if (result.error?.code === '23505') {
+        setError('Für diesen Abend ist schon ein Essen geplant. Wählt einen anderen Tag oder ändert das Essen im Wochenplan.');
+        return false;
+      }
+      if (result.error) throw result.error;
+      if (week === weekStart) await refresh();
+      return true;
+    } catch {
+      setError('Das Rezept konnte nicht eingeplant werden. Bitte erneut versuchen.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
   const remove = async (item: MealPlanItem) => {
     if (busy || !navigator.onLine) return false;
     setBusy(true); setError('');
     try { const result = await supabase.from('meal_plan_items').delete().eq('id', item.id).eq('household_id', item.household_id).select('id').single(); if (result.error) throw result.error; setItems(previous => previous.filter(row => row.id !== item.id)); setNotice('Meal removed.'); return true; }
     catch { setError(failure); return false; } finally { setBusy(false); }
   };
-  return { weekStart, setWeekStart, items, loading, busy, error, notice, refresh, save, remove };
+  return { weekStart, setWeekStart, items, loading, busy, error, notice, refresh, save, addRecipeDinner, remove };
 }
 
 export type MealPlanState = ReturnType<typeof useMealPlan>;

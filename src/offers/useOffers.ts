@@ -15,13 +15,14 @@ export type Offer = {
   regular_price_cents: number | null;
   base_price_text: string;
   category: string;
+  photo?: string | null;
   valid_from: string;
   valid_to: string;
 };
 export type OfferFavorite = { id: string; name: string; brand: string; quantity: string; size?: string; flavor?: string; category: string };
 export type ImportRun = { store: StoreId; status: 'running' | 'ok' | 'failed'; started_at: string; finished_at: string | null };
 export type OfferMatch = FavoriteMatch<Offer, OfferFavorite>;
-export type ScreenshotOffer = { title: string; price_cents: number; brand?: string; quantity_text?: string };
+export type ScreenshotOffer = { title: string; price_cents: number; brand?: string; quantity_text?: string; photo?: string | null };
 
 export const automaticStores: StoreId[] = ['kaufland', 'aldi_sued'];
 export const screenshotStores: StoreId[] = ['lidl', 'rewe', 'netto', 'edeka'];
@@ -61,9 +62,11 @@ function currentOffers(rows: Offer[], today: string, sunday = offerWeek().sunday
 async function loadAllOffers(sunday: string, today: string) {
   const rows: Offer[] = [];
   for (let from = 0; from < 10000; from += 1000) {
-    const page = await supabase.from('offers').select(columns).gte('valid_to', today).lte('valid_from', sunday).order('id').range(from, from + 999);
+    const query = (fields: string) => supabase.from('offers').select(fields).gte('valid_to', today).lte('valid_from', sunday).order('id').range(from, from + 999);
+    let page = await query(columns + ',photo');
+    if (page.error?.code === '42703') page = await query(columns);
     if (page.error) throw page.error;
-    rows.push(...page.data as Offer[]);
+    rows.push(...page.data as unknown as Offer[]);
     if (page.data.length < 1000) break;
   }
   return rows;
@@ -160,7 +163,7 @@ export function useOffers(userId: string | undefined, household: string | null, 
 
   const saveScreenshotOffers = (store: StoreId, items: ScreenshotOffer[], validFrom: string, validTo: string) => mutate(async () => {
     if (items.some(item => !foodGroup(item.title, item.brand))) { setError('Only recognizable food and drinks can be saved.'); return false; }
-    const result = await supabase.from('offers').insert(items.map(item => ({ store, household_id: household, title: item.title.trim().slice(0, 200), brand: item.brand?.trim().slice(0, 120) ?? '', quantity_text: item.quantity_text?.trim().slice(0, 160) ?? '', price_cents: item.price_cents, valid_from: validFrom, valid_to: validTo, category: foodGroup(item.title, item.brand) }))).select(columns);
+    const result = await supabase.from('offers').insert(items.map(item => ({ store, household_id: household, title: item.title.trim().slice(0, 200), brand: item.brand?.trim().slice(0, 120) ?? '', quantity_text: item.quantity_text?.trim().slice(0, 160) ?? '', ...(item.photo ? { photo: item.photo } : {}), price_cents: item.price_cents, valid_from: validFrom, valid_to: validTo, category: foodGroup(item.title, item.brand) }))).select(columns);
     if (result.error) { setError('Could not save these offers. Check the prices and dates, then try again.'); return false; }
     if (current.current !== scope) return false;
     const added = currentOffers(result.data as Offer[], offerWeek().today);

@@ -14,6 +14,10 @@ export function foodGroup(title: string, brand = '', category = ''): string | nu
   const source = category.toLocaleLowerCase('de-DE').trim();
   if (nonFood.test(product) || /^(?:tiernahrung|drogerie|haushalt|kosmetik)(?:$|\s|,)/.test(source)) return null;
   if (groups[4][1].test(product)) return groups[4][0];
+  if (/wein|bier|radler|sekt|prosecco|champagner|whisk|vodka|wodka|gin\b|likör|rum\b|cognac|aperitif|spritz|schnaps|spirituos|tequila|grappa|brandy|obstbrand/.test(product)
+    && !/alkoholfrei|0[,.]0|weinessig|weintraub|bierwurst|bierschinken|glühweingewürz/.test(product)) return 'Alkohol';
+  if (/käse|gouda|mozzarella|camembert|cheddar|raclette|feta|parmesan|grana padano|cheese/.test(product)
+    && !/kuchen|gebäck|pizza|sauce|soße|leberkäse/.test(product)) return 'Käse';
   for (const [group, pattern] of groups) if (pattern.test(product)) return group;
   if (/^(?:fleisch, wurst & fisch|fleisch, geflügel, wurst|fisch)$/.test(source)) return groups[2][0];
   if (/^(?:molkereiprodukte & eier|molkereiprodukte, fette)$/.test(source)) return groups[1][0];

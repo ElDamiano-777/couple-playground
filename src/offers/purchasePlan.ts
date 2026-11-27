@@ -1,5 +1,5 @@
 import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
-import { euro, storeNames, type StoreId } from '../../supabase/functions/_shared/offerMatching';
+import { euro, offerProductName, storeNames, type StoreId } from '../../supabase/functions/_shared/offerMatching';
 import { ingredientDetails } from '../collections/recipeDetails';
 import { findProduct, servingCount } from '../pricing/recipeCost';
 import type { BaseUnit } from '../pricing/productPrices';
@@ -14,6 +14,8 @@ export type Pack = {
   quantity: string;
   count: number;
   price: number;
+  regular?: number;
+  photoUrl?: string;
   from: string;
   to: string;
   group: string;
@@ -23,7 +25,7 @@ export type Need = { name: string; amount: Amount | null; text: string };
 
 const units: Record<string, [BaseUnit, number]> = {
   g: ['g', 1], kg: ['g', 1000], mg: ['g', 0.001],
-  ml: ['ml', 1], l: ['ml', 1000],
+  ml: ['ml', 1], l: ['ml', 1000], oz: ['g', 28.3495], lb: ['g', 453.592], lbs: ['g', 453.592],
   stück: ['pc', 1], st: ['pc', 1], pieces: ['pc', 1], piece: ['pc', 1], pc: ['pc', 1],
 };
 const fractions: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1/3, '⅔': 2/3 };
@@ -73,20 +75,54 @@ export const hasPriceCondition = (offer: Offer) => conditional.test(`${offer.tit
 export function offerPack(offer: Offer, count = 1): Pack {
   return {
     store: offer.store, offerId: offer.id, title: offer.title, brand: offer.brand, quantity: offer.quantity_text, count,
-    price: offer.price_cents, from: offer.valid_from, to: offer.valid_to, group: offer.category,
+    price: offer.price_cents, regular: offer.regular_price_cents ?? undefined, photoUrl: offer.origin === 'import' ? offer.photo ?? undefined : undefined, from: offer.valid_from, to: offer.valid_to, group: offer.category,
   };
 }
 
 const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a;
+const ingredients = [
+  ['hähnchenbrust', 'hähnchenbrustfilet', 'hähnchenbrustfilet teilstücke xxl', 'chicken breast', 'chicken breasts', 'chicken breast fillets'],
+  ['hähnchenschenkel', 'hähnchenkeulen', 'chicken thighs', 'chicken legs'],
+  ['kartoffel', 'kartoffeln', 'speisekartoffeln', 'potato', 'potatoes'],
+  ['paprika', 'bell pepper', 'bell peppers'],
+  ['rote paprika', 'red bell pepper'],
+  ['tomate', 'tomaten', 'tomato', 'tomatoes'],
+  ['cherrytomaten', 'kirschtomaten', 'cocktailrispentomaten', 'cherry tomatoes'],
+  ['mozzarella', 'mozzarella kugel', 'mozzarella fior di latte'],
+  ['gnocchi', 'frische gnocchi'],
+  ['quark', 'speisequark'],
+  ['zwiebel', 'zwiebeln', 'onion', 'onions'],
+  ['knoblauch', 'garlic'],
+  ['möhre', 'möhren', 'karotten', 'carrot', 'carrots'],
+  ['grüne bohnen', 'green beans'],
+  ['garnelen', 'shrimp', 'prawns'],
+  ['sahne', 'schlagsahne', 'heavy cream', 'whipping cream'],
+  ['butter', 'süßrahmbutter'],
+  ['milch', 'milk'], ['vollmilch', 'whole milk'],
+  ['jasminreis', 'jasmine rice'],
+  ['rinderhack', 'rinderhackfleisch', 'ground beef', 'beef mince'],
+  ['magerquark', 'speisequark magerstufe'],
+];
+const ingredientKeys = new Map(ingredients.flatMap(group => group.map(value => [value, group[0]] as const)));
+function ingredientKey(value: string) {
+  const normalized = offerProductName(value.trim().replace(/,\s*(?:(?:fein |grob )?gehackt|gewürfelt|geschält|chopped|diced|peeled|sliced|minced)\b.*$/i, ''));
+  return ingredientKeys.get(normalized) ?? normalized;
+}
+
+export function offerMatchesIngredient(need: Need, offer: Offer) {
+  const name = offerProductName(offer.title.replace(/^(?:dtsch|marokk|span|ital|niederl)\.\s+/i, ''));
+  const brand = offerProductName(offer.brand);
+  const withoutBrand = brand && name.startsWith(brand + ' ') ? name.slice(brand.length + 1) : name;
+  return ingredientKey(need.name) === ingredientKey(withoutBrand);
+}
+
 export function cheapestPacks(need: Need, offers: Offer[]): Pack[] {
   if (!need.amount) return [];
   const { value, unit } = need.amount;
   const choices = offers.flatMap(offer => {
-    const amount = parseAmount(offer.quantity_text.trim().replace(/^je\s+/i, '').replace(/[- ](?:packung|beutel|flasche|dose|glas|stückpackung)$/i, '').replace(/(?<=\d)-(?=[a-z])/i, ' '));
-    const name = productKey(offer.title);
-    const brand = productKey(offer.brand);
-    const withoutBrand = brand && name.startsWith(brand + ' ') ? name.slice(brand.length + 1) : name;
-    return amount?.unit === unit && [name, withoutBrand].includes(productKey(need.name)) &&
+    const quantity = offer.quantity_text.trim().replace(/[‐‑‒–—−]/g, '-').replace(/^je\s+/i, '').replace(/[- ](?:pack(?:ung|g\.?)|großpack(?:ung|g\.?)|sack|beutel|flasche|dose|glas|stückpackung|pet[-–]fl\.?|schale)$/i, '').replace(/(?<=\d)[-–](?=[a-z])/i, ' ');
+    const amount = parseAmount(quantity);
+    return amount?.unit === unit && offerMatchesIngredient(need, offer) &&
       !hasPriceCondition(offer) && offer.price_cents > 0
       ? [{ offer, size: Math.round(amount.value * 1000) }] : [];
   }).filter(choice => choice.size > 0);
@@ -121,11 +157,14 @@ export const packTotal = (packs: Pack[]) => packs.reduce((sum, pack) => sum + pa
 
 export function purchaseLine(need: Need, offers: Offer[], today: string) {
   const packs = cheapestPacks(need, offers.filter(offer => offer.valid_to >= today));
-  const product = findProduct(productKey(need.name));
+  const product = findProduct(ingredientKey(need.name));
   const estimate = need.amount && product?.unit === need.amount.unit && product.price > 0
     ? Math.ceil(need.amount.value / product.pack) * Math.round(product.price * 100) : null;
+  const comparable = packs.filter(pack => Number.isInteger(pack.regular) && pack.regular! > pack.price);
   return {
     need,
+    saving: comparable.reduce((sum, pack) => sum + pack.count * (pack.regular! - pack.price), 0),
+    comparable: comparable.length,
     plan: { need: need.amount, packs, group: packs[0]?.group ?? foodGroup(need.name) ?? 'Weitere Einkäufe' } satisfies PurchasePlan,
     cents: packs.length ? packTotal(packs) : estimate,
   };

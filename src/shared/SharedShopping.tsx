@@ -1,6 +1,7 @@
 import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
 import { storeNames } from '../../supabase/functions/_shared/offerMatching';
 import { cheapestPacks, packLabel, packTotal, productKey, type Pack } from '../offers/purchasePlan';
+import { safeOfferPhoto } from '../offers/offerThumbnail';
 import { offerWeek, type Offer } from '../offers/useOffers';
 import { Symbol } from '../ui/Symbol';
 import { ProductIllustration, petFoodIllustrationName } from './ProductIllustration';
@@ -307,10 +308,14 @@ export default function SharedShopping({
             });
             const total = prices.reduce<number>((sum, price) => sum + (price ?? 0), 0);
             const unpriced = prices.filter(price => price === null).length;
-            const row = (item: ShoppingItem, packs: Pack[] = item.purchase_plan?.packs ?? []) => <div className={`shopping-list-row${item.bought ? ' is-bought' : ''}`} key={item.id}>
+            const row = (item: ShoppingItem, packs: Pack[] = item.purchase_plan?.packs ?? []) => {
+              const photo = packs.length === 1 ? offers.find(offer => offer.id === packs[0].offerId)?.photo ||
+                safeOfferPhoto(packs[0].photoUrl) : null;
+              return <div className={`shopping-list-row${item.bought ? ' is-bought' : ''}`} key={item.id}>
               <input aria-label={item.bought ? `Return ${item.name} to active list` : `Mark ${item.name} as purchased`} type="checkbox" checked={item.bought} disabled={state.busy || !navigator.onLine} onChange={() => { void state.markBought(item).then(success => { if (success && !item.bought) setUndoItem(item); }); }} />
-              <button type="button" className="shopping-row-open" onClick={() => setDetail(item)}><span className="shopping-thumb" aria-hidden="true">{shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos) ? <img src={shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos)!} loading="lazy" alt="" /> : <ProductIllustration name={item.pet_food_id ? petFoodIllustrationName(item.name, item.notes) : item.name} />}</span><span className="shopping-row-copy"><strong>{shoppingDisplayName(item)}</strong><small><span className="shopping-row-category" data-category={item.category.toLowerCase()}>{item.category}</span>{item.notes && <span className="shopping-row-details">{item.notes}</span>}</small>{packs.map(pack => <small key={pack.offerId}>{packLabel(pack, today)}</small>)}</span></button>
+              <button type="button" className="shopping-row-open" onClick={() => setDetail(item)}><span className="shopping-thumb" aria-hidden="true">{(photo || shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos)) ? <img src={photo || shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos)!} loading="lazy" referrerPolicy="no-referrer" alt="" /> : <ProductIllustration name={item.pet_food_id ? petFoodIllustrationName(item.name, item.notes) : item.name} />}</span><span className="shopping-row-copy"><strong>{shoppingDisplayName(item)}</strong><small><span className="shopping-row-category" data-category={item.category.toLowerCase()}>{item.category}</span>{item.notes && <span className="shopping-row-details">{item.notes}</span>}</small>{packs.map(pack => <small key={pack.offerId}>{packLabel(pack, today)}</small>)}</span></button>
             </div>;
+            };
             const groups = new Map<string, Map<string, ReactNode[]>>();
             for (const item of active) {
               const plan = item.purchase_plan;
