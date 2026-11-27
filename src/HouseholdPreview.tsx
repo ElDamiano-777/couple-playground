@@ -15,6 +15,7 @@ import Recipes from './collections/Recipes';
 import type { FolderEntriesState } from './collections/useFolderEntries';
 import { publicUrl } from './collections/recipeImport';
 import Calendar from './calendar/Calendar';
+import Events from './events/Events';
 import MealPlanner from './meals/MealPlanner';
 import { activeMealSlots, localDate, monday, type MealPlanItem, type MealPlanState, type MealSlot } from './meals/useMealPlan';
 import Tasks from './tasks/Tasks';
@@ -29,7 +30,7 @@ import Offers, { HomeOffersCard, OffersStrip } from './offers/Offers';
 import { useOffers, type OffersState } from './offers/useOffers';
 
 export { Symbol } from './ui/Symbol';
-export type HouseholdPage = FolderPage | `activity`;
+export type HouseholdPage = FolderPage | `activity` | `date-events`;
 
 export default function HouseholdPreview({ page, navigate, shopping, family, collections, meals, tasks, viewer, shoppingCategory, onShoppingCategory, sharedRecipe, onClearSharedRecipe, onNotesDirty, onBack, backLabel }: {
   onBack: () => void;
@@ -68,6 +69,9 @@ export default function HouseholdPreview({ page, navigate, shopping, family, col
     </section>
     <div className="notification-note"><Symbol name="bell" /><p>Phone notifications aren’t connected yet. We’ll set them up after your shared space is ready.</p></div>
   </section>;
+
+  if (page === `date-events`) return <Events key={`${shopping.session?.user.id ?? ''}:${shopping.household ?? ''}`}
+    ready={!!shopping.session && !!shopping.household} loading={!shopping.authReady || shopping.loading} signedIn={!!shopping.session} onBack={onBack} onSignIn={() => navigate('shopping')} />;
 
   if (page === `offers`) return <Offers offers={offers} shopping={shopping} onBack={onBack} backLabel={backLabel} />;
 
@@ -117,6 +121,7 @@ function Dashboard({ navigate, shopping, offers, meals, tasks, collections, onSh
   const planDinner = () => { if (dinnerReady) onPlan(dinner ?? { day_index: todayIndex, meal_slot: 'Dinner' }); };
   return <section className="preview-page home-dashboard"><h1>Home<span>.</span></h1><p className="page-intro">Everything important, all in one place.</p>{shopping.isPoc && <p className="notice">POC test space. Don’t enter sensitive personal information.</p>}
     <div className="dashboard-sections">
+      <button className="primary" onClick={() => navigate('date-events')}>Was geht?</button>
       <section className={`dashboard-card task-dashboard${openTasks.length ? ' dashboard-active' : ' task-dashboard-empty'}${openTasks[0]?.due_date && openTasks[0].due_date < today ? ' dashboard-overdue' : ''}`} aria-labelledby="dashboard-tasks-title">
         <div className="home-card-header"><h2 id="dashboard-tasks-title"><span className="dashboard-icon"><Symbol name="plans" /></span>Upcoming tasks</h2><button className="home-view-all" onClick={() => navigate('tasks')}>View all</button></div>
         {openTasks.length ? <div className="home-task-list">{openTasks.slice(0, 2).map(task => <button className="home-task" key={task.id} onClick={() => onTask(task)}><strong>{task.title}</strong><TaskBadges task={task} /></button>)}</div> : <p className="home-empty">No open tasks.</p>}

@@ -1,0 +1,35 @@
+.date-events { max-width: 450px; overflow-x: clip; }
+.date-events > h1 { margin: 4px 0 16px; font-size: 38px; }
+.date-events > div > p { margin: 0 0 12px; }
+.date-event-progress { margin: 0 0 8px; font-size: 14px; }
+.date-event-card {
+  position: relative;
+  overflow: clip;
+  border-radius: 18px;
+  border: 1px solid currentColor;
+  touch-action: pan-y;
+  user-select: none;
+  transform-origin: center 75%;
+  transition: transform 150ms ease;
+}
+.date-event-card[data-dragging="true"] { transition: none; }
+.date-event-image { display: block; width: 100%; aspect-ratio: 2.5; object-fit: cover; pointer-events: none; }
+.date-event-copy { display: grid; gap: 8px; padding: 4px 14px 14px; }
+.date-event-copy h2, .date-event-copy p, .date-event-copy dl { margin: 0; }
+.date-event-copy h2 { overflow-wrap: anywhere; }
+.date-event-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
+.date-event-meta time, .date-event-link { font-size: 14px; font-weight: 650; }
+.date-event-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; text-underline-offset: 4px; }
+.date-event-copy dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, auto); gap: 8px; }
+.date-event-copy dt { font-size: 12px; }
+.date-event-copy dd { margin: 0; font-size: 14px; font-weight: 650; }
+.date-event-swipe { position: absolute; top: 12px; right: 12px; padding: 6px 10px; border-radius: 8px; background: #7c343f; color: #fff; font-weight: 750; pointer-events: none; }
+.date-event-swipe[data-answer="true"] { right: auto; left: 12px; background: #22563b; }
+.date-event-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.date-event-controls button { min-height: 48px; }
+.date-event-match-link { min-height: 44px; }
+.date-event-matches article { padding: 12px 0; border-bottom: 1px solid currentColor; }
+.date-event-matches p { margin: 4px 0; }
+@media (prefers-reduced-motion: reduce) {
+  .date-event-card { transform: none !important; transition: none; }
+}
