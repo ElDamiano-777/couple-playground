@@ -33,3 +33,10 @@
 @media (prefers-reduced-motion: reduce) {
   .date-event-card { transform: none !important; transition: none; }
 }
+.date-preferences { display: grid; gap: 14px; }
+.date-preferences fieldset { margin: 0; padding: 8px 12px; border: 1px solid currentColor; border-radius: 12px; }
+.date-preferences fieldset p { margin: 0 0 4px; font-size: 14px; }
+.date-preferences fieldset label { display: flex; min-height: 44px; align-items: center; gap: 8px; }
+.date-preferences summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
+.date-preferences details label { display: grid; margin: 0 0 8px; gap: 4px; }
+.date-preferences details input { color: inherit; background: transparent; min-height: 44px; border: 1px solid currentColor; border-radius: 8px; padding: 8px; font: inherit; }

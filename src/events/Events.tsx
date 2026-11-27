@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { publicUrl } from '../collections/recipeImport';
 import { supabase } from '../shared/client';
+import EventPreferences from './EventPreferences';
 import './events.css';
 
 type DateEvent = {
@@ -85,6 +86,7 @@ export default function Events({ ready, loading, signedIn, onBack, onSignIn }: {
   const [round, setRound] = useState<EventRound>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [showPreferences, setShowPreferences] = useState(false);
   const [showMatches, setShowMatches] = useState(false);
   const refreshing = useRef(false);
   const saving = useRef(false);
@@ -124,6 +126,7 @@ export default function Events({ ready, loading, signedIn, onBack, onSignIn }: {
     document.addEventListener('visibilitychange', refresh);
     return () => { mounted.current = false; window.clearInterval(interval); document.removeEventListener('visibilitychange', refresh); };
   }, [load]);
+  if (showPreferences && ready) return <EventPreferences onBack={() => setShowPreferences(false)} />;
   const card = round?.card;
   const vote = (yes: boolean) => { if (card) void load({ id: card.id, yes }); };
 
@@ -142,6 +145,7 @@ export default function Events({ ready, loading, signedIn, onBack, onSignIn }: {
         <div className="date-event-controls"><button className="text-action" disabled={busy} onClick={() => vote(false)}>Weiter</button><button className="primary" disabled={busy} onClick={() => vote(true)}>Ja, gern</button></div>
       </> : round && <p role="status">{round.waiting ? 'Du bist durch. Die nächste Runde kommt, sobald ihr beide fertig seid.' : 'Für diese Woche sind keine weiteren Ideen da.'}</p>}
     {error && <div role="alert"><p>Die Ideen konnten gerade nicht geladen oder gespeichert werden.</p><button className="text-action" onClick={() => void load()}>Erneut laden</button></div>}
+    {ready && !showMatches && <button className="text-action date-event-match-link" onClick={() => setShowPreferences(true)}>Meine Vorlieben</button>}
     {!showMatches && !!round?.matches.length && <button className="text-action date-event-match-link" onClick={() => setShowMatches(true)}>{round.matches.length === 1 ? '1 Match ansehen' : `${round.matches.length} Matches ansehen`}</button>}
   </section>;
 }
