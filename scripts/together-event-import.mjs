@@ -97,9 +97,32 @@ export function prepareBatch(candidates, profiles, now = new Date()) {
   return pool;
 }
 
+/** @param {(Event & { rank: number })[]} pool */
+function publicPoolMigration(pool) {
+  if (!pool.length) throw Error('No eligible public events. Existing Together cards are unchanged.');
+  const json = JSON.stringify(pool, null, 2);
+  if (json.includes('$events$')) throw Error('A public event contains the SQL delimiter.');
+  return `begin;
+insert into together_private.public_date_events
+  (occurrence_key, title, category, starts_at, closes_at, city, venue, price, description, source_url, image_url, rank)
+select occurrence_key, title, category, starts_at, closes_at, city, venue, price, description, source_url, image_url, rank
+from jsonb_to_recordset($events$${json}$events$::jsonb) as input(
+  occurrence_key text, title text, category text, starts_at timestamptz, closes_at timestamptz, city text, venue text,
+  price text, description text, source_url text, image_url text, rank integer
+)
+on conflict (occurrence_key) do nothing;
+commit;`;
+}
+
 async function run() {
   const [, , mode, candidatePath] = process.argv;
-  if (!['preview','import'].includes(mode) || !candidatePath) throw Error('Usage: node scripts/together-event-import.mjs preview|import <candidates.json>');
+  if (!['preview','import','public-pool'].includes(mode) || !candidatePath) throw Error('Usage: node scripts/together-event-import.mjs preview|import|public-pool <candidates.json>');
+  const candidates = JSON.parse(await readFile(candidatePath,'utf8'));
+  if (mode === 'public-pool') {
+    const open = {topics:[],favorite_tags:[],excluded_tags:[],budget_eur:null};
+    console.log(publicPoolMigration(prepareBatch(candidates,[open,open])));
+    return;
+  }
   const key = process.env.TOGETHER_EVENT_IMPORT_KEY;
   const target = process.env.TOGETHER_EVENT_HOUSEHOLD;
   if (!key || !target || !/^[a-f0-9-]{36}$/i.test(target)) throw Error('The Together worker has no authorized project key or household configured.');
@@ -113,7 +136,6 @@ async function run() {
     if (!response.ok) throw Error(`Together rejected ${name} (HTTP ${response.status}). No private response was logged.`);
     return response.json();
   }
-  const candidates = JSON.parse(await readFile(candidatePath,'utf8'));
   const profiles = await rpc('together_date_curation_profiles',{target});
   const pool = prepareBatch(candidates,profiles);
   if (!pool.length) throw Error('No eligible events. Existing Together cards are unchanged.');
