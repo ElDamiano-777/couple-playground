@@ -1,7 +1,7 @@
-import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
+import { foodGroup, isRestrictedOffer } from '../../supabase/functions/_shared/foodOffers';
 import { euro, offerProductName, storeNames, type StoreId } from '../../supabase/functions/_shared/offerMatching';
 import { ingredientDetails } from '../collections/recipeDetails';
-import { findProduct, servingCount } from '../pricing/recipeCost';
+import { servingCount } from '../pricing/recipeCost';
 import type { BaseUnit } from '../pricing/productPrices';
 import type { Offer } from './useOffers';
 
@@ -25,7 +25,7 @@ export type Need = { name: string; amount: Amount | null; text: string };
 
 const units: Record<string, [BaseUnit, number]> = {
   g: ['g', 1], kg: ['g', 1000], mg: ['g', 0.001],
-  ml: ['ml', 1], l: ['ml', 1000], oz: ['g', 28.3495], lb: ['g', 453.592], lbs: ['g', 453.592],
+  ml: ['ml', 1], l: ['ml', 1000], el: ['ml', 15], tl: ['ml', 5], tbsp: ['ml', 15], tsp: ['ml', 5], oz: ['g', 28.3495], lb: ['g', 453.592], lbs: ['g', 453.592],
   stück: ['pc', 1], st: ['pc', 1], pieces: ['pc', 1], piece: ['pc', 1], pc: ['pc', 1],
 };
 const fractions: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1/3, '⅔': 2/3 };
@@ -42,7 +42,17 @@ export function parseAmount(text: string, allowCount = false): Amount | null {
   return unit && Number.isFinite(value) && value > 0 ? { value, unit: unit[0] } : null;
 }
 
-export const amountLabel = (amount: Amount) => `${Number(amount.value.toFixed(3)).toLocaleString('de-DE')} ${amount.unit === 'pc' ? 'Stk.' : amount.unit}`;
+export function amountLabel(amount: Amount) {
+  if (amount.unit === 'pc') {
+    const whole = Math.floor(amount.value); const remainder = amount.value - whole;
+    const fractions: [number, string][] = [[1/4, '¼'], [1/3, '⅓'], [1/2, '½'], [2/3, '⅔'], [3/4, '¾']];
+    const fraction = fractions.find(([value]) => Math.abs(remainder - value) < 0.02);
+    const value = fraction ? `${whole || ''}${fraction[1]}` : Number(amount.value.toFixed(2)).toLocaleString('en-GB');
+    return `${value} pieces`;
+  }
+  const rounded = amount.value >= 100 ? Math.round(amount.value / 10) * 10 : amount.value >= 20 ? Math.round(amount.value / 5) * 5 : Number(amount.value.toFixed(1));
+  return `${Math.abs(rounded - amount.value) > 0.01 ? '≈ ' : ''}${rounded.toLocaleString('en-GB')} ${amount.unit}`;
+}
 
 export function recipeNeeds(recipe: { recipe_ingredients: string; recipe_servings: string | null }, portions: number): Need[] {
   const count = servingCount(recipe.recipe_servings);
@@ -88,6 +98,9 @@ const ingredients = [
   ['rote paprika', 'red bell pepper'],
   ['tomate', 'tomaten', 'tomato', 'tomatoes'],
   ['cherrytomaten', 'kirschtomaten', 'cocktailrispentomaten', 'cherry tomatoes'],
+  ['erdbeeren', 'erdbeere', 'strawberries', 'strawberry'],
+  ['apfel', 'äpfel', 'apple', 'apples'],
+  ['reis', 'rice'], ['nudeln', 'pasta'],
   ['mozzarella', 'mozzarella kugel', 'mozzarella fior di latte'],
   ['gnocchi', 'frische gnocchi'],
   ['quark', 'speisequark'],
@@ -110,18 +123,24 @@ function ingredientKey(value: string) {
 }
 
 export function offerMatchesIngredient(need: Need, offer: Offer) {
+  const risky = /alkohol|alcohol|spirituos|likör|liqueur|champagne|sherry|whisk(?:e)?y|vodka|wodka|(?:^|[\s-])rum(?:$|[\s-])/i;
+  if (isRestrictedOffer(offer.title, offer.brand) || isRestrictedOffer(need.name) || risky.test(`${offer.title} ${offer.brand} ${need.name}`)) return false;
   const name = offerProductName(offer.title.replace(/^(?:dtsch|marokk|span|ital|niederl)\.\s+/i, ''));
   const brand = offerProductName(offer.brand);
   const withoutBrand = brand && name.startsWith(brand + ' ') ? name.slice(brand.length + 1) : name;
   return ingredientKey(need.name) === ingredientKey(withoutBrand);
 }
 
+function packageAmount(text: string) {
+  const quantity = text.trim().replace(/[‐‑‒–—−]/g, '-').replace(/^je\s+/i, '').replace(/[- ](?:pack(?:ung|g\.?)|großpack(?:ung|g\.?)|sack|beutel|flasche|dose|glas|stückpackung|pet[-–]fl\.?|schale)$/i, '').replace(/(?<=\d)[-–](?=[a-z])/i, ' ');
+  return parseAmount(quantity);
+}
+
 export function cheapestPacks(need: Need, offers: Offer[]): Pack[] {
   if (!need.amount) return [];
   const { value, unit } = need.amount;
   const choices = offers.flatMap(offer => {
-    const quantity = offer.quantity_text.trim().replace(/[‐‑‒–—−]/g, '-').replace(/^je\s+/i, '').replace(/[- ](?:pack(?:ung|g\.?)|großpack(?:ung|g\.?)|sack|beutel|flasche|dose|glas|stückpackung|pet[-–]fl\.?|schale)$/i, '').replace(/(?<=\d)[-–](?=[a-z])/i, ' ');
-    const amount = parseAmount(quantity);
+    const amount = packageAmount(offer.quantity_text);
     return amount?.unit === unit && offerMatchesIngredient(need, offer) &&
       !hasPriceCondition(offer) && offer.price_cents > 0
       ? [{ offer, size: Math.round(amount.value * 1000) }] : [];
@@ -157,19 +176,32 @@ export const packTotal = (packs: Pack[]) => packs.reduce((sum, pack) => sum + pa
 
 export function purchaseLine(need: Need, offers: Offer[], today: string) {
   const packs = cheapestPacks(need, offers.filter(offer => offer.valid_to >= today));
-  const product = findProduct(ingredientKey(need.name));
-  const estimate = need.amount && product?.unit === need.amount.unit && product.price > 0
-    ? Math.ceil(need.amount.value / product.pack) * Math.round(product.price * 100) : null;
+  const packSizes = packs.map(pack => ({ pack, amount: packageAmount(pack.quantity) }));
+  const totalQuantity = packSizes.reduce((sum, entry) => sum + (entry.amount && need.amount && entry.amount.unit === need.amount.unit ? entry.amount.value * entry.pack.count : 0), 0);
+  const usedCents = need.amount && totalQuantity > 0 && packSizes.every(entry => entry.amount?.unit === need.amount?.unit)
+    ? Math.round(packTotal(packs) * need.amount.value / totalQuantity) : null;
   const comparable = packs.filter(pack => Number.isInteger(pack.regular) && pack.regular! > pack.price);
   return {
     need,
+    usedCents,
     saving: comparable.reduce((sum, pack) => sum + pack.count * (pack.regular! - pack.price), 0),
     comparable: comparable.length,
     plan: { need: need.amount, packs, group: packs[0]?.group ?? foodGroup(need.name) ?? 'Weitere Einkäufe' } satisfies PurchasePlan,
-    cents: packs.length ? packTotal(packs) : estimate,
+    cents: packs.length ? packTotal(packs) : null,
   };
 }
 
 export const packLabel = (pack: Pack, today: string) =>
   pack.to < today ? `${pack.count} × ${[pack.quantity, storeNames[pack.store]].filter(Boolean).join(' · ')} · Offer expired`
     : `${pack.count} × ${[pack.quantity, storeNames[pack.store], euro(pack.price)].filter(Boolean).join(' · ')} · ${pack.from > today ? `Available from ${pack.from}` : `Until ${pack.to}`}`;
+
+/** Pantry staples do not make a recipe relevant on their own. */
+export function isMainIngredient(name: string) {
+  return !/^(?:[\p{L}-]*butter|[\p{L}-]*öl|[\p{L} -]* oil|oil|salt|salz|pepper|pfeffer|spice|spices|gewürz(?:e)?|zucker|sugar|water|wasser|flour|mehl)$/iu.test(name.trim());
+}
+export function recipeMatchScore(lines: { need: Need; plan: PurchasePlan; saving: number }[]) {
+  const matched = lines.filter(line => line.plan.packs.length > 0);
+  const mains = matched.filter(line => isMainIngredient(line.need.name)).length;
+  if (matched.length < 2 || mains === 0) return null;
+  return mains * 100 + (matched.length / Math.max(1, lines.length)) * 50 + matched.length * 10 + Math.min(20, matched.reduce((sum, line) => sum + line.saving, 0) / 100);
+}

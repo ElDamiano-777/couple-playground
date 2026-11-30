@@ -32,7 +32,7 @@ export function ingredientDetails(value: string): { ingredients: Ingredient[]; n
     const alt = /(?:\s*\(((?:or|alternatively|substitute|или)(?=\s|$)[^)]*)\)|\s+((?:or|alternatively|substitute|или)(?=\s|$).+))\s*$/i.exec(text);
     const extracted = alt ? text.slice(0, alt.index).trim() : '';
     const main = extracted || text;
-    const match = /^(\d+(?:[.,]\d+)?(?:\s+\d+\/\d+|\/\d+|\s*[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])?(?:\s*[-–]\s*(?:\d+(?:[.,]\d+)?(?:\/\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞]))?|[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])(?:\s*(kg|g|mg|ml|l|oz|lbs?|pounds?|grams?(?:\(s\))?|kilograms?(?:\(s\))?|lit(?:er|re)s?|millilit(?:er|re)(?:\(s\)|s)?|cups?|tablespoons?|tbsp\.?|teaspoons?|tsp\.?|pinch(?:es)?|cans?|cloves?|slices?|pieces?|units?(?:\(s\))?|sachets?(?:\(s\))?|кг|мг|г|мл|л|шт\.?|ст\.?\s*л\.?|ч\.?\s*л\.?)(?!\p{L})\.?)?\s+(.+)$/iu.exec(main);
+    const match = /^(\d+(?:[.,]\d+)?(?:\s+\d+\/\d+|\/\d+|\s*[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])?(?:\s*[-–]\s*(?:\d+(?:[.,]\d+)?(?:\/\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞]))?|[¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])(?:\s*(kg|g|mg|ml|l|oz|lbs?|pounds?|grams?(?:\(s\))?|kilograms?(?:\(s\))?|lit(?:er|re)s?|millilit(?:er|re)(?:\(s\)|s)?|cups?|tablespoons?|tbsp\.?|teaspoons?|tsp\.?|el\.?|tl\.?|pinch(?:es)?|cans?|cloves?|slices?|pieces?|units?(?:\(s\))?|sachets?(?:\(s\))?|кг|мг|г|мл|л|шт\.?|ст\.?\s*л\.?|ч\.?\s*л\.?)(?!\p{L})\.?)?\s+(.+)$/iu.exec(main);
     const quantity = match ? formatIngredientQuantity([match[1], match[2]].filter(Boolean).join(' ')) : '';
     const name = match ? match[3] : main;
     const alternative = extracted ? (alt?.[1] ?? alt?.[2] ?? '') : '';

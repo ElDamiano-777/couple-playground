@@ -24,7 +24,7 @@ test('food catalog and combined recipe pack preview work on the shopping list', 
   await context.route(`${api}/rest/v1/offer_match_rejections?**`, route => route.fulfill({ json: [] }));
   await context.route(`${api}/rest/v1/folder_entries?**`, route => route.fulfill({ json: ['Toast', 'Auflauf', 'Apfeldessert', 'Mehlsuppe'].map((title, index) => ({
     id: `recipe-${index}`, household_id: pocHome, created_by: pocMasha, kind: 'recipe', title,
-    recipe_servings: '2', recipe_ingredients: ['100 g Gouda', '100 g Gouda', '100 g Äpfel', '100 g Mehl'][index],
+    recipe_servings: '2', recipe_ingredients: ['100 g Gouda\n100 g Äpfel', '100 g Gouda\n100 g Äpfel', '100 g Äpfel', '100 g Mehl'][index],
   })) }));
   const favorite = { id: 'favorite-gouda', household_id: pocHome, name: 'Gouda', brand: 'Testmarke', quantity: '250 g', category: 'Home', flavor: '', size: '',
     photo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1cAAAAASUVORK5CYII=' };
@@ -70,13 +70,7 @@ test('food catalog and combined recipe pack preview work on the shopping list', 
     await card.getByRole('checkbox', { name: 'Select for shared shopping' }).check();
   }
   await expect(page.getByText('Mehlsuppe', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'View all recipes' }).click();
-  const appleRecipe = page.locator('.offer-recipe').filter({ hasText: 'Apfeldessert' });
-  await appleRecipe.locator('summary').click();
-  await appleRecipe.getByRole('button', { name: 'Add to shopping list' }).click();
-  await expect(page.getByText('Shopping list updated.')).toBeVisible();
-  expect(saved[0]?.name).toBe('Äpfel');
-  await expect(page.getByRole('dialog', { name: 'Review shopping' })).toHaveCount(0);
+  await expect(page.getByText('Apfeldessert', { exact: true })).toHaveCount(0);
   const firstRecipe = page.locator('.offer-recipe').filter({ hasText: 'Toast' });
   await firstRecipe.getByLabel('Day for Toast').selectOption('2026-11-30');
   await firstRecipe.getByRole('button', { name: 'Plan dinner' }).click();

@@ -4,7 +4,7 @@ import type { FolderEntry } from '../collections/useFolderEntries';
 import type { PurchaseChange, SharedShoppingState } from '../shared/useSharedShopping';
 import { localDate, monday, type MealPlanState } from '../meals/useMealPlan';
 import { euro, storeNames } from '../../supabase/functions/_shared/offerMatching';
-import { combineNeeds, hasPriceCondition, offerMatchesIngredient, packLabel, productKey, purchaseLine, recipeNeeds, type Need } from './purchasePlan';
+import { combineNeeds, hasPriceCondition, offerMatchesIngredient, packLabel, purchaseLine, recipeNeeds, recipeMatchScore, type Need } from './purchasePlan';
 import { offerWeek, type Offer, type OfferMatch } from './useOffers';
 
 export default function RecipeRecommendations({ recipes, offers, matches, loading, meals, shopping, preview }: {
@@ -43,9 +43,10 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
     const saving = lines.reduce((sum, line) => sum + line.saving, 0);
     const comparable = lines.reduce((sum, line) => sum + line.comparable, 0);
     const earliest = offersUsed.reduce((date, pack) => pack.from > date ? pack.from : date, today);
-    return { recipe, ingredients, needs, lines, offersUsed, unpricedOffers, missing, total, saving, comparable, earliest };
-  }).filter(result => result.offersUsed.length > 0 || result.unpricedOffers.length > 0)
-    .sort((a, b) => Number(!a.offersUsed.length) - Number(!b.offersUsed.length) || Number(!!a.missing) - Number(!!b.missing) || (a.missing ? b.offersUsed.length - a.offersUsed.length : a.total - b.total)),
+    const score = recipeMatchScore(lines);
+    return { recipe, ingredients, needs, lines, offersUsed, unpricedOffers, missing, total, saving, comparable, earliest, score };
+  }).filter(result => result.score !== null)
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
   [recipes, portions, atHome, offers, today]);
   const selectedNeeds = recommendations.flatMap(result => chosen[result.recipe.id] ? result.needs : []);
   function entries(needs: Need[]) {
@@ -58,15 +59,7 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
     });
   }
   function addRecipe(needs: Need[]) {
-    const changes = entries(needs);
-    const names = new Set(changes.map(entry => productKey(entry.name)));
-    const existing = shopping.items.some(item => !item.bought && item.category === 'Home' &&
-      (names.has(productKey(item.name)) || changes.some(entry => !!entry.favoriteId && entry.favoriteId === item.favorite_id)));
-    if (existing || names.size !== changes.length || changes.some(entry => !entry.plan.need)) {
-      preview(changes);
-      return;
-    }
-    void shopping.savePurchasePreview(changes);
+    preview(entries(needs));
   }
   async function planRecipe(recipe: FolderEntry, selected: string) {
     if (!selected) return;
@@ -92,12 +85,12 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
           <summary>
             {(recipe.recipe_photo || recipe.recipe_image_url) && <img className="offer-recipe-photo" src={recipe.recipe_photo || recipe.recipe_image_url || undefined} alt="" loading="lazy" />}<strong>{recipe.title}</strong>
             <span className="offer-recipe-reasons">On offer: {[...new Set(reasons)].join(', ')}</span>
-            <span className="offer-recipe-saving">{missing ? total > 0 ? `≈ ${euro(total)} for known ingredients · ${missing} without verified prices` : 'Cost unknown'
-              : coverage < lines.length ? `≈ ${euro(total)} für ${portions} Servings` : `${euro(total)} für ${portions} Servings`}</span>
+            <span className="offer-recipe-saving">{missing ? total > 0 ? `Shopping cost: ${euro(total)} for matched packages · ${missing} ingredients without verified prices` : 'Cost unknown'
+              : coverage < lines.length ? `Shopping cost: ${euro(total)} for matched packages` : `Shopping cost: ${euro(total)} for ${portions} servings`}</span>
             <small>{saving > 0 ? fullComparison ? `${euro(saving)} saved compared with ${euro(total + saving)} regular prices` : `${euro(saving)} saved on packs with verified regular prices` : 'No verified savings'}{earliest > today ? ` · Some offers start ${earliest}` : ''}</small>
           </summary>
-          <ul>{lines.map(({ need, plan, cents }, index) => <li key={index}><strong>{need.name}</strong>{plan.packs.length
-            ? plan.packs.map(pack => <div key={pack.offerId}>{packLabel(pack, today)}{pack.regular && pack.regular > pack.price ? ` · regular ${euro(pack.regular)} per pack` : ''}</div>)
+          <ul>{lines.map(({ need, plan, cents, usedCents }, index) => <li key={index}><strong>{need.name}</strong> {need.text && <span> · Required: {need.text}</span>}{plan.packs.length
+            ? <>{plan.packs.map(pack => <div key={pack.offerId}>{packLabel(pack, today)}{pack.regular && pack.regular > pack.price ? ` · regular ${euro(pack.regular)} per pack` : ''}</div>)}{usedCents !== null && <small>Estimated amount used: {euro(usedCents)}</small>}</>
             : <div>{cents === null ? 'Quantity or price unknown' : `${euro(cents)} estimate`}</div>}</li>)}</ul>
           {unpricedOffers.length > 0 && <p>Other offers need matching quantities before they can be included.</p>}
           {steps.length > 0 && <details><summary>Instructions</summary><ol>{steps.map((step, index) => <li key={index}>{step}</li>)}</ol></details>}
