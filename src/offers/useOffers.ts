@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
+import { foodGroup, isRestrictedOffer } from '../../supabase/functions/_shared/foodOffers';
 import { supabase } from '../shared/client';
 import { matchFavorites, offerKey, type FavoriteMatch, type MatchRejection, type StoreId } from '../../supabase/functions/_shared/offerMatching';
 
@@ -57,7 +57,7 @@ export function currentOffers(rows: Offer[], today: string, sunday = offerWeek()
   const distinct = new Map<string, Offer>();
   for (const row of rows) {
     const category = foodGroup(row.title, row.brand, row.category);
-    if (!category || (!includeExpired && row.valid_to < today) || row.valid_from > sunday) continue;
+    if (!category || isRestrictedOffer(row.title, row.brand) || (!includeExpired && row.valid_to < today) || row.valid_from > sunday) continue;
     const key = JSON.stringify([row.origin === 'import' ? row.source_id || offerKey(row) : offerKey(row), offerKey(row), row.quantity_text, row.price_cents, row.regular_price_cents, row.base_price_text, row.valid_from, row.valid_to]);
     if (!distinct.has(key) || row.origin === 'screenshot') distinct.set(key, { ...row, category });
   }

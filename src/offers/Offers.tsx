@@ -29,18 +29,21 @@ export function validity(offer: Pick<Offer, 'valid_from' | 'valid_to'>, today = 
 const sameText = (a: string, b: string) => a.trim().toLocaleLowerCase('de-DE') === b.trim().toLocaleLowerCase('de-DE');
 
 function OfferArt({ offer }: { offer: Offer }) {
-  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
-  const source = offer.photo && failedPhoto !== offer.photo ? offer.photo : null;
+  const [failedPhotos, setFailedPhotos] = useState<string[]>([]);
+  const original = offer.photo || null;
+  const larger = original?.replace(/^(https:\/\/dm\.emea\.cms\.aldi\.cx\/is\/image\/aldiprodeu\/product\/jpg\/scaleWidth\/)232\//, (_, prefix: string) => `${prefix}464/`);
+  const source = larger && !failedPhotos.includes(larger) ? larger : original && !failedPhotos.includes(original) ? original : null;
   const fallback: Record<string, string> = { 'Fruit & Vegetables': 'vegetables', 'Meat & Poultry': 'meat', 'Fish & Seafood': 'fish', 'Dairy & Eggs': 'milk', Bakery: 'bread', Pantry: 'pasta', 'Sweets & Snacks': 'snacks', 'Frozen Food': 'ice', 'Ready Meals': 'food', 'Non-alcoholic Drinks': 'water' };
   const illustration = productIllustrationKind(offer.title) === 'unknown' ? (fallback[offer.category] ?? '') : offer.title;
   return <span className="offer-art">{source
-    ? <img src={source} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedPhoto(source)} alt={offer.title} />
+    ? <img src={source} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedPhotos(previous => [...previous, source])} alt={offer.title} />
     : <ProductIllustration name={illustration} />}</span>;
 }
 
 function OfferCard({ offer, offers, shopping, match, preview }: {
   offer: Offer; offers: OffersState; shopping: SharedShoppingState; match?: OfferMatch; preview: (entries: PurchaseChange[]) => void;
 }) {
+  const [details, setDetails] = useState(false);
   const favorite = match?.confidence === 'sure' ? match.favorite : undefined;
   const saved = !!favorite || offers.favorites.some(row => sameText(row.name, offer.title) && sameText(row.brand, offer.brand));
   const signedIn = !!shopping.household;
@@ -49,8 +52,8 @@ function OfferCard({ offer, offers, shopping, match, preview }: {
   return <article className={`offer-card${match ? ` offer-card-match offer-card-${match.confidence}` : ''}`}>
     <OfferArt offer={offer} />
     <div className="offer-copy">
-      {match && <span className="offer-match-label">{match.confidence === 'sure' ? 'Your favorite' : match.confidence === 'alternative' ? 'Alternative' : 'Possible match'} · {[match.favorite.name, match.favorite.flavor].filter(Boolean).join(' · ')}</span>}
-      <strong>{offer.title}</strong>
+      {match && match.confidence !== 'sure' && <span className="offer-match-label">{match.confidence === 'alternative' ? 'Alternative' : 'Possible match'} · {[match.favorite.name, match.favorite.flavor].filter(Boolean).join(' · ')}</span>}
+      <button type="button" className="offer-title" onClick={() => setDetails(true)} aria-label={`View details for ${offer.title}`}>{offer.title}</button>
       <small>{[offer.brand, offer.quantity_text].filter(Boolean).join(' · ')}</small>
       <small className="offer-meta"><span className="offer-store" data-store={offer.store}>{storeNames[offer.store]}</span> {validity(offer)}{offer.base_price_text ? ` · ${germanDecimals(offer.base_price_text)}` : ''}</small>
     </div>
@@ -71,6 +74,10 @@ function OfferCard({ offer, offers, shopping, match, preview }: {
       </>}
       {offer.origin === 'screenshot' && <button type="button" className="offer-reject" disabled={offers.busy} onClick={() => { if (window.confirm(`Remove ${offer.title} from this week’s offers?`)) void offers.removeOffer(offer); }}>Remove</button>}
     </div>
+    {details && <div className="shopping-detail-overlay" onClick={() => setDetails(false)}><section className="shopping-detail-card offer-detail" role="dialog" aria-modal="true" aria-label="Offer details" onClick={event => event.stopPropagation()}>
+      <button type="button" className="text-action" onClick={() => setDetails(false)}>Close</button>
+      <OfferArt offer={offer} /><h2>{offer.title}</h2><p>{[offer.brand, offer.quantity_text].filter(Boolean).join(' · ')}</p><p>{storeNames[offer.store]} · {validity(offer)}</p><p>{euro(offer.price_cents)}{offer.base_price_text ? ` · ${germanDecimals(offer.base_price_text)}` : ''}</p>
+    </section></div>}
   </article>;
 }
 
@@ -150,6 +157,7 @@ const discount = (offer: Offer) => offer.regular_price_cents && offer.regular_pr
   ? (offer.regular_price_cents - offer.price_cents) / offer.regular_price_cents : null;
 
 export default function Offers({ offers, shopping, recipes, recipesLoading, meals, onBack, backLabel }: { offers: OffersState; shopping: SharedShoppingState; recipes: FolderEntry[]; recipesLoading: boolean; meals: MealPlanState; onBack: () => void; backLabel: string }) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [purchase, setPurchase] = useState<PurchaseChange[] | null>(null);
   const [showFavorites, setShowFavorites] = useState(false);
   const [store, setStore] = useState<StoreId | null>(null);
@@ -185,24 +193,25 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
     {(offers.error || shopping.error) && <p className="feedback error-message" role="alert">{offers.error || shopping.error}</p>}
     {shopping.notice && <p className="feedback" role="status">{shopping.notice}</p>}
     {offers.loading && <p className="home-empty">Loading offers…</p>}
-    {(store === 'aldi_sued' || store === null) && <p className="offer-date-note">ALDI SÜD end dates may be estimates. Check the brochure before shopping.</p>}
+    <details className="offer-info"><summary>About offer updates</summary><p>ALDI SÜD end dates may be estimates. Check the brochure before shopping. Other stores can be added from a brochure screenshot.</p>{automaticStores.map(id => <p key={id}>{storeNames[id]}: {offers.lastSuccess[id] ? `Last updated ${new Date(offers.lastSuccess[id]!).toLocaleDateString('en-GB', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'short', year: 'numeric' })}` : 'No successful update available'}</p>)}</details>
     <label className="shopping-search-label" htmlFor="offer-search">Search products and brands</label>
     <div className="shopping-search offer-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="offer-search" type="search" placeholder="Search products and brands" value={search} onChange={event => { setSearch(event.target.value); setShown(pageSize); }} /></div>
     <div className="offer-market-grid" role="group" aria-label="Supermarkets">{([null, ...stores] as const).map(id => {
       const count = id ? periodOffers.filter(offer => offer.store === id).length : periodOffers.length;
-      const update = id ? offers.lastSuccess[id] : null;
       const unavailable = id && !count && (screenshotStores.includes(id) || !offers.lastSuccess[id]);
-      return <button type="button" data-store={id ?? 'all'} aria-pressed={store === id} key={id ?? 'all'} onClick={() => { setStore(id); setShown(pageSize); }}><strong>{id ? storeNames[id] : 'All stores'}</strong><small>{unavailable ? 'Data unavailable' : `${count} offers`}</small>{update && <small>Updated {new Date(update).toLocaleDateString('en-GB', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'short' })}</small>}</button>;
+      return <button type="button" data-store={id ?? 'all'} aria-pressed={store === id} key={id ?? 'all'} onClick={() => { setStore(id); setShown(pageSize); }}><strong className="offer-market-wordmark">{id ? storeNames[id] : 'All stores'}</strong><small>{unavailable ? 'Data unavailable' : `${count} offers`}</small></button>;
     })}</div>
     <div className="offer-period" role="group" aria-label="Offer availability"><button type="button" aria-pressed={period === 'now'} onClick={() => { setPeriod('now'); setShown(pageSize); }}>Available now</button><button type="button" aria-pressed={period === 'soon'} onClick={() => { setPeriod('soon'); setShown(pageSize); }}>Coming soon</button></div>
     <section className="offer-favorites" aria-labelledby="offer-favorites-title"><h2 className="offer-heading" id="offer-favorites-title">Favorites on offer <span>{favorites.length}</span></h2>
-      {favorites.length ? <div className="offer-product-grid">{(showFavorites ? favorites : favorites.slice(0, 4)).map(match => renderCard(match.offer, `${match.favorite.id}:${match.offer.id}`, match))}</div> : <p className="home-empty">No favorite offers match these filters.</p>}
+      {favorites.length ? <div className="offer-favorite-list">{(showFavorites ? favorites : favorites.slice(0, 4)).map(match => renderCard(match.offer, `${match.favorite.id}:${match.offer.id}`, match))}</div> : <p className="home-empty">No favorite offers match these filters.</p>}
       {favorites.length > 4 && <button type="button" className="offer-more" onClick={() => setShowFavorites(!showFavorites)}>{showFavorites ? 'Show fewer favorites' : 'Show all favorites'}</button>}
       {suggestions.length > 0 && <details><summary>Review similar offers ({suggestions.length})</summary><div className="offer-product-grid">{suggestions.map(match => renderCard(match.offer, `${match.favorite.id}:${match.offer.id}`, match))}</div></details>}
     </section>
-    <section aria-labelledby="offer-categories-title"><h2 className="offer-heading" id="offer-categories-title">Browse categories</h2><div className="offer-category-grid">{Object.entries(categoryIcons).map(([name, icon]) => <button type="button" aria-pressed={category === name} key={name} onClick={() => { setCategory(category === name ? '' : name); setShown(pageSize); }}><span><ProductIllustration name={icon} /></span>{name}</button>)}</div></section>
+    <section aria-labelledby="offer-categories-title"><h2 className="offer-heading" id="offer-categories-title">Browse categories</h2><div className="offer-category-grid">{Object.entries(categoryIcons).map(([name, icon]) => <button type="button" data-category={name} aria-pressed={category === name} key={name} onClick={() => { setCategory(category === name ? '' : name); setShown(pageSize); }}><span><ProductIllustration name={icon} /></span>{name}</button>)}</div></section>
     <section aria-labelledby="offer-catalog-title"><div className="offer-catalog-heading"><h2 className="offer-heading" id="offer-catalog-title">Product catalog <span>{list.length}</span></h2><button type="button" onClick={reset}>Reset filters</button></div>
-      <div className="offer-controls"><label>Min €<input inputMode="decimal" value={minPrice} onChange={event => setMinPrice(event.target.value)} /></label><label>Max €<input inputMode="decimal" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} /></label><label>Sort<select value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">Relevance</option><option value="price">Price</option><option value="discount">Discount</option></select></label><button type="button" onClick={() => setLayout(layout === 'grid' ? 'list' : 'grid')}>{layout === 'grid' ? 'List view' : 'Grid view'}</button></div>
+      <div className="offer-toolbar"><button type="button" className="offer-filter-button" aria-expanded={filtersOpen} aria-controls="offer-filter-panel" onClick={() => setFiltersOpen(!filtersOpen)}>Filters{(minPrice || maxPrice || sort !== 'relevance') ? ' •' : ''}</button><div className="offer-view-toggle" role="group" aria-label="View style"><button type="button" aria-label="Grid view" aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}>▦</button><button type="button" aria-label="List view" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>☰</button></div></div>
+      {(store || category || search || minPrice || maxPrice || sort !== 'relevance' || period !== 'now') && <p className="offer-active-filters">Active: {[store && storeNames[store], category, search && `“${search}”`, minPrice && `Min €${minPrice}`, maxPrice && `Max €${maxPrice}`, sort !== 'relevance' && `Sort: ${sort}`, period === 'soon' && 'Coming soon'].filter(Boolean).join(' · ')}</p>}
+      {filtersOpen && <div className="offer-filter-panel" id="offer-filter-panel"><label>Min €<input inputMode="decimal" value={minPrice} onChange={event => setMinPrice(event.target.value)} /></label><label>Max €<input inputMode="decimal" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} /></label><label>Sort<select value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">Relevance</option><option value="price">Price</option><option value="discount">Discount</option></select></label><button type="button" onClick={() => setFiltersOpen(false)}>Done</button></div>}
       {list.length ? <div className={layout === 'grid' ? 'offer-product-grid' : 'offer-product-list'}>{list.slice(0, shown).map(offer => renderCard(offer))}</div> : <p className="home-empty">No offers match these filters.</p>}
       {list.length > shown && <button type="button" className="offer-more" onClick={() => setShown(value => value + pageSize)}>Show more ({list.length - shown})</button>}
     </section>

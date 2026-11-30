@@ -1,5 +1,6 @@
 /* Shared, local illustrations. Unknown custom products use the neutral fallback. */
 const productGroups: Record<string, string[]> = {
+  fish: ['fish', 'seafood', 'fisch'], meal: ['food', 'ready meal', 'ready meals'],
   carrot: ['carrot', 'carrots', 'karotte', 'karotten', 'mohren', 'mohre'], tomato: ['tomato', 'tomatoes', 'tomate', 'tomaten'], cucumber: ['cucumber', 'cucumbers', 'gurke', 'gurken'], potato: ['potato', 'potatoes', 'kartoffel', 'kartoffeln'], onion: ['onion', 'onions', 'zwiebel', 'zwiebeln'], pepper: ['pepper', 'peppers', 'bell pepper', 'bell peppers'], lettuce: ['salad', 'lettuce'],
   apple: ['apple', 'apples', 'apfel', 'aepfel'], banana: ['banana', 'bananas', 'banane', 'bananen'], orange: ['orange', 'oranges'], berries: ['berry', 'berries'], grapes: ['grape', 'grapes'], vegetables: ['vegetables', 'vegetable'], fruit: ['fruit'],
   milk: ['milk', 'milk carton', 'whole milk', 'skimmed milk', 'semi skimmed milk', 'oat milk', 'milch'], bread: ['bread', 'toast bread', 'toast', 'brot'], rolls: ['rolls', 'roll', 'brotchen', 'broetchen', 'semmel'], bagel: ['bagel', 'bagels'], croissant: ['croissant', 'croissants'], egg: ['egg', 'eggs', 'ei', 'eier'], cheese: ['cheese', 'sandwich cheese', 'kase'], gouda: ['gouda'], emmental: ['emmental', 'emmentaler'], mozzarella: ['mozzarella'], parmesan: ['parmesan', 'parmigiano'], creamCheese: ['cream cheese', 'cottage cheese', 'frischkase'], yogurt: ['yogurt', 'yoghurt'], butter: ['butter', 'spread'], cream: ['cream'],
@@ -48,6 +49,8 @@ export function ProductIllustration({ name, id }: { name: string; id?: string })
   const kind = productIllustrationKind(name, id);
   let shape;
   switch (kind) {
+    case 'fish': shape = <><path d="M4 16c5-8 14-10 21-3l5-4v14l-5-4C18 26 9 24 4 16Z" fill="#91c8ca"/><path d="M13 9l3-4 3 5m-6 13 3 4 3-5" fill="#77adaf"/><circle cx="10" cy="15" r="1.3" fill="#355d63"/></>; break;
+    case 'meal': shape = <><circle cx="16" cy="17" r="12" fill="#d7c4df"/><circle cx="16" cy="17" r="9" fill="#f4e4d3"/><path d="M9 18c2-5 5-6 8-3 2-2 5-1 6 3-2 5-11 6-14 0Z" fill="#dea78b"/><path d="M13 12c0-2 1-3 2-4m4 5c0-2 1-3 2-4" fill="none" stroke="#8fb79c" strokeWidth="1.5"/></>; break;
     case 'ice': shape = <><path d="m4 17 9-4 7 4-9 5Z" fill="#c6e5ed"/><path d="m4 17 7 5v7l-7-5Zm7 5 9-5v7l-9 5Z" fill="#96c9d8"/><path d="m15 8 8-4 6 4-8 4Z" fill="#d6edf1"/><path d="m15 8 6 4v7l-6-4Zm6 4 8-4v7l-8 4Z" fill="#a9d6e0"/></>; break;
     case 'chips': case 'tortillaChips': case 'snacks': shape = <><path d="M9 5h14l-1 5 2 17H8l2-17Z" fill={kind === 'tortillaChips' ? '#d9a978' : '#f0b77e'}/><path d="M11 14h10v8H11Z" fill="#f9dfb3"/><path d={kind === 'tortillaChips' ? 'm13 20 3-5 3 5Z' : 'm13 17 2 2 3-3'} fill="none" stroke="#c78362" strokeWidth="1.5"/></>; break;
     case 'nuts': shape = <><ellipse cx="12" cy="18" rx="6" ry="9" fill="#d8ae7d" transform="rotate(-25 12 18)"/><ellipse cx="21" cy="18" rx="5" ry="8" fill="#e8c196" transform="rotate(20 21 18)"/><path d="M9 14c3 2 5 5 5 9m5-9c2 2 3 5 3 8" fill="none" stroke="#a98261"/></>; break;

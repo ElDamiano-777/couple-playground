@@ -23,3 +23,11 @@ export function foodGroup(title: string, brand = '', category = ''): string | nu
   if (/^backwaren$/.test(source)) return 'Bakery';
   return 'Other';
 }
+
+// Exclude age-restricted products from offer browsing; ambiguous items stay hidden.
+export function isRestrictedOffer(title: string, brand = ''): boolean {
+  const text = `${title} ${brand}`.toLocaleLowerCase('de-DE');
+  if (/alkoholfrei|alcohol[- ]free|ohne alkohol/.test(text) && !/tabak|zigarett|vape|nikotin/.test(text)) return false;
+  const comparable = text.replace(/weinessig|weintraub\w*|bierwurst|bierschinken|schwein/g, '');
+  return /(?:\b(?:bier|wein|sekt|vodka|wodka|gin|rum|whisky|whiskey|likör|champagner|prosecco|schnaps|spirituosen|tequila|cognac|grappa|cider|radler|pils|lager|tabak|zigaretten|zigarett|vape|nikotin|tobacco|cigarettes|alcohol|beer|wine)\b|(?:bier|wein|likör|whisky|wodka|tabak|zigaretten|nikotin|champagner|prosecco)(?:flasche|dose|fass|brand|schorle|punsch|fässchen|likör|mischgetränk|zigaretten)?)/iu.test(comparable);
+}

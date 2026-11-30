@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { foodGroup } from '../supabase/functions/_shared/foodOffers';
+import { foodGroup, isRestrictedOffer } from '../supabase/functions/_shared/foodOffers';
 import { matchFavorites } from '../supabase/functions/_shared/offerMatching';
 import { currentOffers } from '../src/offers/useOffers';
 
@@ -25,4 +25,13 @@ test('broad favorites do not match category words and specific branded products 
   const offer = { id: 'a', store: 'aldi_sued' as const, title: 'Gouda', brand: 'Test', price_cents: 199 };
   expect(matchFavorites([offer], [{ id: '1', name: 'Gouda', brand: 'Test' }])[0].confidence).toBe('sure');
   expect(matchFavorites([{ ...offer, title: 'Meat' }], [{ id: '2', name: 'Meat', brand: 'Test' }])).toHaveLength(0);
+});
+
+
+test('restricted products are excluded without hiding alcohol-free options', () => {
+  expect(isRestrictedOffer('Rotwein')).toBe(true);
+  expect(isRestrictedOffer('Zigaretten')).toBe(true);
+  expect(isRestrictedOffer('Bier alkoholfrei')).toBe(false);
+  expect(isRestrictedOffer('Weinessig')).toBe(false);
+  expect(isRestrictedOffer('Schweinebraten')).toBe(false);
 });
