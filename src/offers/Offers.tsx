@@ -33,7 +33,7 @@ function OfferArt({ offer }: { offer: Offer }) {
   const original = offer.photo || null;
   const larger = original?.replace(/^(https:\/\/dm\.emea\.cms\.aldi\.cx\/is\/image\/aldiprodeu\/product\/jpg\/scaleWidth\/)232\//, (_, prefix: string) => `${prefix}464/`);
   const source = larger && !failedPhotos.includes(larger) ? larger : original && !failedPhotos.includes(original) ? original : null;
-  const fallback: Record<string, string> = { 'Fruit & Vegetables': 'vegetables', 'Meat & Poultry': 'meat', 'Fish & Seafood': 'fish', 'Dairy & Eggs': 'milk', Bakery: 'bread', Pantry: 'pasta', 'Sweets & Snacks': 'snacks', 'Frozen Food': 'ice', 'Ready Meals': 'food', 'Non-alcoholic Drinks': 'water' };
+  const fallback: Record<string, string> = { 'Fruit & Vegetables': 'vegetables', 'Meat & Poultry': 'meat', 'Fish & Seafood': 'fish', 'Dairy & Eggs': 'milk', Bakery: 'bread', Pantry: 'pasta', 'Sweets & Snacks': 'snacks', 'Ice Cream & Frozen Food': 'ice', 'Ready Meals': 'food', 'Non-alcoholic Drinks': 'water', 'Coffee & Tea': 'coffee', 'Household Supplies': 'cleaning spray', 'Pet Products': 'pet food' };
   const illustration = productIllustrationKind(offer.title) === 'unknown' ? (fallback[offer.category] ?? '') : offer.title;
   return <span className="offer-art">{source
     ? <img src={source} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedPhotos(previous => [...previous, source])} alt={offer.title} />
@@ -153,7 +153,7 @@ function ScreenshotImport({ store, offers, onClose }: { store: StoreId; offers: 
 const categoryIcons: Record<string, string> = {
   'Fruit & Vegetables': 'vegetables', 'Meat & Poultry': 'chicken', 'Fish & Seafood': 'fish',
   'Dairy & Eggs': 'milk', Bakery: 'bread', Pantry: 'pasta', 'Sweets & Snacks': 'snacks',
-  'Frozen Food': 'ice', 'Ready Meals': 'food', 'Non-alcoholic Drinks': 'water', Other: '',
+  'Ice Cream & Frozen Food': 'ice', 'Ready Meals': 'food', 'Non-alcoholic Drinks': 'water', 'Coffee & Tea': 'coffee', 'Household Supplies': 'cleaning spray', 'Pet Products': 'pet food', Other: '',
 };
 const discount = (offer: Offer) => offer.regular_price_cents && offer.regular_price_cents > offer.price_cents && !hasPriceCondition(offer)
   ? (offer.regular_price_cents - offer.price_cents) / offer.regular_price_cents : null;
@@ -175,10 +175,11 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
   const today = offerWeek().today;
   const periodOffers = offers.allOffers.filter(offer => offer.valid_to >= today && (period === 'now' ? offer.valid_from <= today : offer.valid_from > today));
   const query = search.trim().toLocaleLowerCase('de-DE');
-  const filtered = periodOffers.filter(offer => (!store || offer.store === store) && (!category || offer.category === category)
+  const eligible = periodOffers.filter(offer => (!store || offer.store === store)
     && (!query || `${offer.brand} ${offer.title} ${offer.quantity_text}`.toLocaleLowerCase('de-DE').includes(query))
     && (!minPrice || offer.price_cents >= Number(minPrice.replace(',', '.')) * 100)
     && (!maxPrice || offer.price_cents <= Number(maxPrice.replace(',', '.')) * 100));
+  const filtered = eligible.filter(offer => !category || offer.category === category);
   const list = [...filtered].sort((a, b) => sort === 'price' ? a.price_cents - b.price_cents
     : sort === 'discount' ? (discount(b) ?? -1) - (discount(a) ?? -1)
     : a.title.localeCompare(b.title, 'de'));
@@ -209,7 +210,7 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
       {favorites.length > 4 && <button type="button" className="offer-more" onClick={() => setShowFavorites(!showFavorites)}>{showFavorites ? 'Show fewer favorites' : 'Show all favorites'}</button>}
       {suggestions.length > 0 && <details><summary>Review similar offers ({suggestions.length})</summary><div className="offer-product-grid">{suggestions.map(match => renderCard(match.offer, `${match.favorite.id}:${match.offer.id}`, match))}</div></details>}
     </section>
-    <section aria-labelledby="offer-categories-title"><h2 className="offer-heading" id="offer-categories-title">Browse categories</h2><div className="offer-category-grid">{Object.entries(categoryIcons).map(([name, icon]) => <button type="button" data-category={name} aria-pressed={category === name} key={name} onClick={() => { setCategory(category === name ? '' : name); setShown(pageSize); }}><span><ProductIllustration name={icon} /></span>{name}</button>)}</div></section>
+    <section aria-labelledby="offer-categories-title"><h2 className="offer-heading" id="offer-categories-title">Browse categories</h2><div className="offer-category-grid">{Object.entries(categoryIcons).map(([name, icon]) => <button type="button" data-category={name} aria-pressed={category === name} key={name} onClick={() => { setCategory(category === name ? '' : name); setShown(pageSize); }}><span><ProductIllustration name={icon} /></span>{name}<small aria-hidden="true">{eligible.filter(offer => offer.category === name).length}</small></button>)}</div></section>
     <section aria-labelledby="offer-catalog-title"><div className="offer-catalog-heading"><h2 className="offer-heading" id="offer-catalog-title">Product catalog <span>{list.length}</span></h2><button type="button" onClick={reset}>Reset filters</button></div>
       <div className="offer-toolbar"><button type="button" className="offer-filter-button" aria-expanded={filtersOpen} aria-controls="offer-filter-panel" onClick={() => setFiltersOpen(!filtersOpen)}>Filters{(minPrice || maxPrice || sort !== 'relevance') ? ' •' : ''}</button><div className="offer-view-toggle" role="group" aria-label="View style"><button type="button" aria-label="Grid view" aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}>▦</button><button type="button" aria-label="List view" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>☰</button></div></div>
       {(store || category || search || minPrice || maxPrice || sort !== 'relevance' || period !== 'now') && <p className="offer-active-filters">Active: {[store && storeNames[store], category, search && `“${search}”`, minPrice && `Min €${minPrice}`, maxPrice && `Max €${maxPrice}`, sort !== 'relevance' && `Sort: ${sort}`, period === 'soon' && 'Coming soon'].filter(Boolean).join(' · ')}</p>}

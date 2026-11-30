@@ -16,6 +16,7 @@ test('mobile catalog combines filters and hides expired offers', async ({ page, 
   const image = (w: number, h: number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="orange"/></svg>`)}`;
   await context.route(`${api}/rest/v1/offers?**`, route => route.fulfill({ json: [
     ...[["Tall bottle", 60, 200], ["Wide box", 220, 80], ["Carton", 110, 160], ["Bag", 140, 190]].map(([title, w, h], index) => ({ ...base, id: `shape-${index}`, store: 'kaufland', title, photo: image(Number(w), Number(h)), regular_price_cents: index === 2 ? null : 300, price_cents: 200, valid_from: '2026-11-26', valid_to: '2026-11-28' })),
+    ...['Erdbeeren', 'Erdbeerjoghurt', 'Erdbeer Früchtetee'].map((title, index) => ({ ...base, id: `ambiguous-${index}`, store: 'kaufland', title, category: 'Markenartikel', price_cents: 200, valid_from: '2026-11-26', valid_to: '2026-11-28' })),
     { ...base, id: 'now', store: 'kaufland', title: 'Gouda', photo: image(60, 200), price_cents: 200, valid_from: '2026-11-26', valid_to: '2026-11-28' },
     { ...base, id: 'soon', store: 'aldi_sued', title: 'Mozzarella', price_cents: 150, valid_from: '2026-11-28', valid_to: '2026-12-04' },
     { ...base, id: 'old', store: 'kaufland', title: 'Expired secret', price_cents: 99, valid_from: '2026-11-20', valid_to: '2026-11-26' },
@@ -32,6 +33,14 @@ test('mobile catalog combines filters and hides expired offers', async ({ page, 
   await expect(page.getByRole('heading', { name: 'Product catalog' })).toBeVisible();
   await expect(page.getByText('Expired secret')).toHaveCount(0);
   await expect(page.getByText('Mozzarella')).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Search products and brands' }).fill('Erdbeer');
+  await expect(page.getByText('Erdbeerjoghurt')).toBeVisible();
+  await expect(page.getByText('Erdbeer Früchtetee')).toBeVisible();
+  await page.getByRole('button', { name: 'Fruit & Vegetables', exact: true }).click();
+  await expect(page.getByText('Erdbeeren', {exact: true})).toBeVisible();
+  await expect(page.getByText('Erdbeerjoghurt')).toHaveCount(0);
+  await expect(page.getByText('Erdbeer Früchtetee')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reset filters' }).click();
   await page.getByRole('button', { name: 'Coming soon' }).click();
   await expect(page.getByText('Mozzarella')).toBeVisible();
   await expect(page.locator('.offer-validity[data-upcoming="true"]')).toBeVisible();

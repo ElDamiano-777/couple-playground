@@ -6,7 +6,7 @@ import { currentOffers } from '../src/offers/useOffers';
 test('product categories follow the product and known storage, not ingredients', () => {
   for (const [title, source, expected] of [
     ['Schweinebraten', 'Obst, Gemüse, Pflanzen', 'Meat & Poultry'],
-    ['Schweinerippchen', '', 'Meat & Poultry'], ['Flammkuchen', 'Tiefkühlkost', 'Frozen Food'],
+    ['Schweinerippchen', '', 'Meat & Poultry'], ['Flammkuchen', 'Tiefkühlkost', 'Ice Cream & Frozen Food'],
     ['Flammkuchen', '', 'Ready Meals'], ['Erdbeer Dessert', '', 'Dairy & Eggs'],
     ['Äpfel', '', 'Fruit & Vegetables'], ['Lachsfilet', '', 'Fish & Seafood'],
     ['Gouda', 'Molkereiprodukte, Fette', 'Dairy & Eggs'], ['Mystery product', '', 'Other'],
@@ -34,4 +34,27 @@ test('restricted products are excluded without hiding alcohol-free options', () 
   expect(isRestrictedOffer('Bier alkoholfrei')).toBe(false);
   expect(isRestrictedOffer('Weinessig')).toBe(false);
   expect(isRestrictedOffer('Schweinebraten')).toBe(false);
+});
+
+
+test('product type wins over fruit, vegetable, and flavor words', () => {
+  const examples = [
+    ['Frische Erdbeeren', 'Obst, Gemüse, Pflanzen', 'Fruit & Vegetables'],
+    ['Erdbeerjoghurt', '', 'Dairy & Eggs'], ['Strawberry yogurt', '', 'Dairy & Eggs'],
+    ['Kräuter- oder Früchtetee, Waldbeere 141 g', 'Markenartikel', 'Coffee & Tea'],
+    ['Früchtetee Apfel', '', 'Coffee & Tea'], ['Apfelsaft', 'Getränke, Spirituosen', 'Non-alcoholic Drinks'],
+    ['Schokolade mit Nüssen', '', 'Sweets & Snacks'], ['Gemüsepizza', '', 'Ready Meals'],
+    ['Gemüsepizza', 'Tiefkühlkost', 'Ice Cream & Frozen Food'], ['Tomatensauce', '', 'Pantry'],
+    ['Frucht-Eiscreme', '', 'Ice Cream & Frozen Food'], ['Fischstäbchen', '', 'Ice Cream & Frozen Food'],
+    ['Waschmittel mit Apfelduft', 'Haushalt & Reinigung', 'Household Supplies'],
+    ['Katzenfutter mit Lachs', 'Tiernahrung', 'Pet Products'], ['Erdbeerüberraschung', 'Markenartikel', 'Other'],
+    ['Froop 150 g, Erdbeere', 'Gekühlte Produkte', 'Other'], ['Samt 270 g, Erdbeere', 'Markenartikel', 'Other'],
+    ['Brasilianische Mini-Wassermelone', 'Obst, Gemüse, Pflanzen', 'Fruit & Vegetables'],
+    ['Pizza- & Pasta- oder Auflauf-Genuss', 'Molkereiprodukte, Fette', 'Dairy & Eggs'],
+    ['Milchschnitte', 'Markenartikel', 'Sweets & Snacks'],
+    ['Tomaten, Pizzasauce oder Tomatenmark', 'Feinkost, Konserven', 'Other'],
+  ];
+  for (const [title, source, expected] of examples) expect(foodGroup(title, '', source), title).toBe(expected);
+  expect(foodGroup('Froop 150 g, Erdbeere', 'MÜLLER', 'Gekühlte Produkte')).toBe('Dairy & Eggs');
+  expect(foodGroup('Samt 270 g, Erdbeere', 'SCHWARTAU', 'Markenartikel')).toBe('Pantry');
 });
