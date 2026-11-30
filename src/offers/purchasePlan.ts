@@ -199,9 +199,9 @@ export const packLabel = (pack: Pack, today: string) =>
 export function isMainIngredient(name: string) {
   return !/^(?:[\p{L}-]*butter|[\p{L}-]*öl|[\p{L} -]* oil|oil|salt|salz|pepper|pfeffer|spice|spices|gewürz(?:e)?|zucker|sugar|water|wasser|flour|mehl)$/iu.test(name.trim());
 }
-export function recipeMatchScore(lines: { need: Need; plan: PurchasePlan; saving: number }[]) {
-  const matched = lines.filter(line => line.plan.packs.length > 0);
+export function recipeMatchScore(lines: { need: Need; plan: PurchasePlan; saving: number; matchingOffer?: Offer }[]) {
+  const matched = lines.filter(line => !!line.matchingOffer || line.plan.packs.length > 0);
   const mains = matched.filter(line => isMainIngredient(line.need.name)).length;
-  if (matched.length < 2 || mains === 0) return null;
+  if (mains === 0) return null;
   return mains * 100 + (matched.length / Math.max(1, lines.length)) * 50 + matched.length * 10 + Math.min(20, matched.reduce((sum, line) => sum + line.saving, 0) / 100);
 }

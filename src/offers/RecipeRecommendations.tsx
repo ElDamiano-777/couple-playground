@@ -31,13 +31,13 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
   const recommendations = useMemo(() => recipes.map(recipe => {
     const ingredients = recipeNeeds(recipe, portions);
     const needs = ingredients.filter((_, index) => !atHome[`${recipe.id}:${index}`]);
-    const lines = combineNeeds(needs).map(need => purchaseLine(need, offers, today));
-    const offersUsed = lines.flatMap(line => line.plan.packs);
-    const unpricedOffers = lines.flatMap(line => {
-      if (line.plan.packs.length) return [];
-      const match = offers.find(offer => offer.valid_to >= today && !hasPriceCondition(offer) && offerMatchesIngredient(line.need, offer));
-      return match ? [match] : [];
+    const lines = combineNeeds(needs).map(need => {
+      const line = purchaseLine(need, offers, today);
+      const matchingOffer = offers.find(offer => offer.valid_from <= today && offer.valid_to >= today && offer.price_cents > 0 && !hasPriceCondition(offer) && offerMatchesIngredient(need, offer));
+      return { ...line, matchingOffer };
     });
+    const offersUsed = lines.flatMap(line => line.plan.packs);
+    const unpricedOffers = lines.flatMap(line => !line.plan.packs.length && line.matchingOffer ? [line.matchingOffer] : []);
     const missing = lines.filter(line => !line.plan.packs.length).length;
     const total = lines.reduce((sum, line) => sum + (line.plan.packs.length ? (line.cents ?? 0) : 0), 0);
     const saving = lines.reduce((sum, line) => sum + line.saving, 0);

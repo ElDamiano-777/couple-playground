@@ -12,11 +12,13 @@ test('cooking units and readable portions preserve safe amounts', () => {
   expect(recipeNeeds({recipe_ingredients:'2 EL olive oil', recipe_servings:'4'}, 2)[0].amount).toEqual({value:15,unit:'ml'});
 });
 
-test('relevance requires multiple offers and a main ingredient', () => {
+test('relevance requires a main ingredient, even without calculable packages', () => {
   const line = (name:string, matched:boolean) => ({need:{name,amount:null,text:''},plan:{need:null,packs:matched ? [{} as never] : [],group:''},saving:0});
   expect(recipeMatchScore([line('butter',true),line('beef',false)])).toBeNull();
   expect(recipeMatchScore([line('butter',true),line('oil',true)])).toBeNull();
   expect(recipeMatchScore([line('beef',true),line('tomato',true)])).not.toBeNull();
+  expect(recipeMatchScore([{...line('beef',false), matchingOffer: {id:'offer'} as Offer}])).not.toBeNull();
+  expect(recipeMatchScore([{...line('butter',false), matchingOffer: {id:'offer'} as Offer}])).toBeNull();
 });
 
 test('product identity is exact and restricted products are excluded', () => {
