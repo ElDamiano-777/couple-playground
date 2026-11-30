@@ -6,6 +6,7 @@ import { matchFavorites, offerKey, type FavoriteMatch, type MatchRejection, type
 export type Offer = {
   id: string;
   store: StoreId;
+  source_id?: string;
   origin: 'import' | 'screenshot';
   household_id: string | null;
   title: string;
@@ -36,7 +37,7 @@ export const brochureLinks: Record<StoreId, string> = {
   edeka: 'https://www.kaufda.de/Dueren/EDEKA/p-r107',
 };
 
-const columns = 'id,store,origin,household_id,title,brand,quantity_text,price_cents,regular_price_cents,base_price_text,category,valid_from,valid_to';
+const columns = 'id,store,source_id,origin,household_id,title,brand,quantity_text,price_cents,regular_price_cents,base_price_text,category,valid_from,valid_to';
 
 export function isoDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -48,21 +49,21 @@ export function offerWeek(now = new Date()) {
   return { today: isoDate(now), monday: isoDate(monday), sunday: isoDate(sunday) };
 }
 
-function currentOffers(rows: Offer[], today: string, sunday = offerWeek().sunday) {
+export function currentOffers(rows: Offer[], today: string, sunday = offerWeek().sunday, includeExpired = false) {
   const distinct = new Map<string, Offer>();
   for (const row of rows) {
     const category = foodGroup(row.title, row.brand, row.category);
-    if (!category || row.valid_to < today || row.valid_from > sunday) continue;
-    const key = JSON.stringify([offerKey(row), row.quantity_text, row.price_cents, row.regular_price_cents, row.base_price_text, row.valid_from, row.valid_to]);
+    if (!category || (!includeExpired && row.valid_to < today) || row.valid_from > sunday) continue;
+    const key = JSON.stringify([row.origin === 'import' ? row.source_id || offerKey(row) : offerKey(row), offerKey(row), row.quantity_text, row.price_cents, row.regular_price_cents, row.base_price_text, row.valid_from, row.valid_to]);
     if (!distinct.has(key) || row.origin === 'screenshot') distinct.set(key, { ...row, category });
   }
   return [...distinct.values()];
 }
 
-async function loadAllOffers(sunday: string, today: string) {
+async function loadAllOffers(sunday: string, since: string) {
   const rows: Offer[] = [];
   for (let from = 0; from < 10000; from += 1000) {
-    const query = (fields: string) => supabase.from('offers').select(fields).gte('valid_to', today).lte('valid_from', sunday).order('id').range(from, from + 999);
+    const query = (fields: string) => supabase.from('offers').select(fields).gte('valid_to', since).lte('valid_from', sunday).order('id').range(from, from + 999);
     let page = await query(columns + ',photo');
     if (page.error?.code === '42703') page = await query(columns);
     if (page.error) throw page.error;
@@ -74,6 +75,7 @@ async function loadAllOffers(sunday: string, today: string) {
 
 export function useOffers(userId: string | undefined, household: string | null, active: boolean) {
   const [rows, setRows] = useState<Offer[]>([]);
+  const [expired, setExpired] = useState<Offer[]>([]);
   const [runs, setRuns] = useState<ImportRun[]>([]);
   const [favorites, setFavorites] = useState<OfferFavorite[]>([]);
   const [rejections, setRejections] = useState<MatchRejection[]>([]);
@@ -89,10 +91,12 @@ export function useOffers(userId: string | undefined, household: string | null, 
   const load = useCallback(async () => {
     const requested = scope;
     const { today, sunday } = offerWeek();
+    const previous = new Date(`${today}T12:00:00`);
+    previous.setDate(previous.getDate() - 30);
     setLoading(true);
     try {
       const [offers, latestRuns, favoriteRows, rejectionRows] = await Promise.all([
-        loadAllOffers(sunday, today),
+        loadAllOffers(sunday, isoDate(previous)),
         supabase.from('offer_import_runs').select('store,status,started_at,finished_at').order('started_at', { ascending: false }).limit(20),
         household ? supabase.from('shopping_favorites').select('id,name,brand,quantity,size,flavor,category').eq('household_id', household) : Promise.resolve({ data: [], error: null }),
         household ? supabase.from('offer_match_rejections').select('*').eq('household_id', household) : Promise.resolve({ data: [], error: null }),
@@ -101,6 +105,7 @@ export function useOffers(userId: string | undefined, household: string | null, 
       if (latestRuns.error || favoriteRows.error || rejectionRows.error) throw latestRuns.error ?? favoriteRows.error ?? rejectionRows.error;
       loadedScope.current = requested;
       setRows(currentOffers(offers, today));
+      setExpired(currentOffers(offers, today, sunday, true).filter(offer => offer.valid_to < today));
       setRuns(latestRuns.data as ImportRun[]);
       setFavorites(favoriteRows.data as OfferFavorite[]);
       setRejections(rejectionRows.data as MatchRejection[]);
@@ -114,7 +119,7 @@ export function useOffers(userId: string | undefined, household: string | null, 
   }, [scope, household]);
 
   useEffect(() => {
-    setRows([]); setFavorites([]); setRejections([]); setLoaded(false);
+    setRows([]); setExpired([]); setFavorites([]); setRejections([]); setLoaded(false);
   }, [scope]);
   useEffect(() => {
     if (!active) return;
@@ -180,6 +185,6 @@ export function useOffers(userId: string | undefined, household: string | null, 
     return true;
   });
 
-  return { offers: inScope ? rows : [], favorites: inScope ? favorites : [], matches, latestRun, loading: loading && !loaded, loaded, busy, error, reload: load, saveFavorite, decideMatch, saveScreenshotOffers, removeOffer };
+  return { offers: inScope ? rows : [], expired: inScope ? expired : [], favorites: inScope ? favorites : [], matches, latestRun, loading: loading && !loaded, loaded, busy, error, reload: load, saveFavorite, decideMatch, saveScreenshotOffers, removeOffer };
 }
 export type OffersState = ReturnType<typeof useOffers>;

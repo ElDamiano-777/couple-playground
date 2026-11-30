@@ -50,16 +50,16 @@ test('food catalog and combined recipe pack preview work on the shopping list', 
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Shopping', exact: true }).click();
   await page.getByRole('button', { name: /This week’s offers/ }).click();
-  const catalog = page.getByText('Alle Lebensmittelangebote (3)');
+  const catalog = page.getByText('All food offers (3)');
   await expect(catalog).toBeVisible();
-  const favorites = page.getByRole('region', { name: /Eure Favoriten im Angebot/ });
-  await expect(favorites.getByText('Euer Favoritenfoto').first()).toBeVisible();
+  const favorites = page.getByRole('region', { name: /Your favorites on offer/ });
+  await expect(favorites.locator('.offer-art img')).toHaveCount(0);
   await expect(page.getByRole('searchbox', { name: 'Search offers' })).toHaveCount(0);
   await catalog.click();
   await expect(page.getByRole('img', { name: 'Äpfel' })).toBeVisible();
   const store = page.locator('.offer-catalog .offer-store-group').filter({ has: page.getByRole('heading', { name: 'Lidl', exact: true }) });
   await expect(store.getByRole('heading', { name: 'Lidl' })).toBeVisible();
-  await expect(store.getByRole('heading', { name: 'Käse' })).toBeVisible();
+  await expect(store.getByRole('heading', { name: 'Dairy & Eggs' })).toBeVisible();
   await expect(page.getByText('Adventsgesteck')).toHaveCount(0);
   await expect(page.locator('.offer-catalog').getByText('Testmarke · 300 g')).toBeVisible();
   await expect(page.locator('.offer-catalog').getByText('Testmarke · 100 g')).toBeVisible();

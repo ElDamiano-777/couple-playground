@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ProductIllustration } from '../shared/ProductIllustration';
+import { useMemo, useState } from 'react';
+import { ProductIllustration, productIllustrationKind } from '../shared/ProductIllustration';
 import type { FolderEntry } from '../collections/useFolderEntries';
 import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
-import { supabase } from '../shared/client';
 import { offerThumbnail } from './offerThumbnail';
 import OfferGroups from './OfferGroups';
 import type { MealPlanState } from '../meals/useMealPlan';
@@ -26,34 +25,18 @@ function shortDate(iso: string) {
 // Kaufland writes "1 kg = 1.66"; show German decimals like the prices.
 const germanDecimals = (text: string) => text.replace(/(\d)\.(\d{2})(?!\d)/g, '$1,$2');
 export function validity(offer: Pick<Offer, 'valid_from' | 'valid_to'>, today = offerWeek().today) {
-  return offer.valid_to < today ? 'Preis abgelaufen' : offer.valid_from > today ? `Einkauf ab ${shortDate(offer.valid_from)}` : `bis ${shortDate(offer.valid_to)}`;
+  return offer.valid_to < today ? 'Expired' : offer.valid_from > today ? `Upcoming · from ${shortDate(offer.valid_from)}` : `Active · until ${shortDate(offer.valid_to)}`;
 }
 const sameText = (a: string, b: string) => a.trim().toLocaleLowerCase('de-DE') === b.trim().toLocaleLowerCase('de-DE');
 
-function OfferArt({ offer, favorite, household }: { offer: Offer; favorite?: OfferMatch['favorite']; household: string | null }) {
-  const node = useRef<HTMLSpanElement>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
+function OfferArt({ offer }: { offer: Offer }) {
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const source = offer.photo && failedPhoto !== offer.photo ? offer.photo : null;
-  const id = favorite?.id;
-  const favoriteSize = favorite?.size || favorite?.quantity;
-  useEffect(() => {
-    if (source || !id || !household || !node.current) return;
-    let active = true;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      void supabase.from('shopping_favorites').select('photo').eq('id', id).eq('household_id', household).maybeSingle()
-        .then(({ data }) => { if (active && data?.photo) setPhoto(data.photo); });
-    }, { rootMargin: '150px' });
-    observer.observe(node.current);
-    return () => { active = false; observer.disconnect(); };
-  }, [household, id, source]);
-  return <span className="offer-art" ref={node}>{source
+  const fallback: Record<string, string> = { 'Fruit & Vegetables': 'vegetables', 'Meat & Poultry': 'meat', 'Fish & Seafood': 'fish', 'Dairy & Eggs': 'milk', Bakery: 'bread', Pantry: 'pasta', 'Sweets & Snacks': 'snacks', 'Frozen Food': 'ice', 'Ready Meals': 'food', 'Non-alcoholic Drinks': 'water' };
+  const illustration = productIllustrationKind(offer.title) === 'unknown' ? (fallback[offer.category] ?? '') : offer.title;
+  return <span className="offer-art">{source
     ? <img src={source} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedPhoto(source)} alt={offer.title} />
-    : photo
-    ? <><img src={photo} loading="lazy" onError={() => setPhoto(null)} alt="" />{(!offer.quantity_text || !favoriteSize || productKey(offer.quantity_text) !== productKey(favoriteSize)) && <small>Euer Favoritenfoto</small>}</>
-    : <ProductIllustration name={offer.title} />}</span>;
+    : <ProductIllustration name={illustration} />}</span>;
 }
 
 function OfferCard({ offer, offers, shopping, match, preview }: {
@@ -65,26 +48,27 @@ function OfferCard({ offer, offers, shopping, match, preview }: {
   const priceCondition = hasPriceCondition(offer);
   const matchingItem = shopping.items.some(item => !item.bought && item.purchase_plan?.packs.some(pack => pack.offerId === offer.id));
   return <article className={`offer-card${match ? ` offer-card-match offer-card-${match.confidence}` : ''}`}>
-    <OfferArt key={`${shopping.household}:${favorite?.id}`} offer={offer} favorite={favorite} household={shopping.household} />
+    <OfferArt offer={offer} />
     <div className="offer-copy">
-      {match && <span className="offer-match-label">{match.confidence === 'sure' ? 'Euer Favorit' : match.confidence === 'alternative' ? 'Alternative' : 'Könnte passen'} · {[match.favorite.name, match.favorite.flavor].filter(Boolean).join(' · ')}</span>}
+      {match && <span className="offer-match-label">{match.confidence === 'sure' ? 'Your favorite' : match.confidence === 'alternative' ? 'Alternative' : 'Possible match'} · {[match.favorite.name, match.favorite.flavor].filter(Boolean).join(' · ')}</span>}
       <strong>{offer.title}</strong>
       <small>{[offer.brand, offer.quantity_text].filter(Boolean).join(' · ')}</small>
       <small className="offer-meta"><span className="offer-store" data-store={offer.store}>{storeNames[offer.store]}</span> {validity(offer)}{offer.base_price_text ? ` · ${germanDecimals(offer.base_price_text)}` : ''}</small>
     </div>
     <div className="offer-side">
-      <strong className="offer-price">{euro(offer.price_cents)}</strong>{priceCondition && <small>Bedingungen prüfen</small>}
+      <strong className="offer-price">{euro(offer.price_cents)}</strong>{priceCondition && <small>Check conditions</small>}
       {offer.regular_price_cents && offer.regular_price_cents > offer.price_cents && <del className="offer-regular" aria-label={`Regular price ${euro(offer.regular_price_cents)}`}>{euro(offer.regular_price_cents)}</del>}
+      {offer.regular_price_cents && offer.regular_price_cents > offer.price_cents && <small>Save {euro(offer.regular_price_cents - offer.price_cents)} · {Math.round(100 * (offer.regular_price_cents - offer.price_cents) / offer.regular_price_cents)}%</small>}
     </div>
     <div className="offer-actions">
-      <button type="button" className="offer-add" disabled={!signedIn || matchingItem || shopping.busy || priceCondition} onClick={() => preview([{
+      <button type="button" className="offer-add" disabled={!signedIn || matchingItem || shopping.busy || priceCondition || offer.valid_to < offerWeek().today} onClick={() => preview([{
         name: offer.title, notes: '', favoriteId: favorite?.id,
         plan: { need: parseAmount(offer.quantity_text), packs: [offerPack(offer)], group: offer.category },
-      }])}>{matchingItem ? 'Auf der Liste ✓' : '+ Liste'}</button>
+      }])}>{matchingItem ? 'On list ✓' : '+ Add to list'}</button>
       <button type="button" className="offer-favorite" aria-pressed={saved} aria-label={saved ? 'Saved as favorite' : 'Save as favorite'} disabled={!signedIn || saved || offers.busy || match?.confidence === 'maybe'} onClick={() => void offers.saveFavorite(offer)}>{saved ? '♥' : '♡'}</button>
       {match?.confidence === 'maybe' && <>
-        <button type="button" className="offer-reject" disabled={offers.busy} onClick={() => void offers.decideMatch(match, true)}>Passt</button>
-        <button type="button" className="offer-reject" disabled={offers.busy} onClick={() => void offers.decideMatch(match, false)}>Passt nicht</button>
+        <button type="button" className="offer-reject" disabled={offers.busy} onClick={() => void offers.decideMatch(match, true)}>Match</button>
+        <button type="button" className="offer-reject" disabled={offers.busy} onClick={() => void offers.decideMatch(match, false)}>Not a match</button>
       </>}
       {offer.origin === 'screenshot' && <button type="button" className="offer-reject" disabled={offers.busy} onClick={() => { if (window.confirm(`Remove ${offer.title} from this week’s offers?`)) void offers.removeOffer(offer); }}>Remove</button>}
     </div>
@@ -125,7 +109,7 @@ function ScreenshotImport({ store, offers, onClose }: { store: StoreId; offers: 
     if (!file) return;
     setPhotoPending(true); setMessage('');
     try { update(index, { photo: await offerThumbnail(file) }); }
-    catch { setMessage('Dieses Produktfoto konnte nicht verkleinert werden.'); }
+    catch { setMessage('Could not process this product photo.'); }
     finally { setPhotoPending(false); }
   }
   return <div className="shopping-detail-overlay"><section className="shopping-detail-card offer-import" role="dialog" aria-modal="true" aria-labelledby="offer-import-title">
@@ -141,12 +125,12 @@ function ScreenshotImport({ store, offers, onClose }: { store: StoreId; offers: 
         <input type="checkbox" aria-label={`Keep ${draft.title}`} checked={draft.keep} onChange={event => update(index, { keep: event.target.checked })} />
         <input aria-label="Product name" value={draft.title} maxLength={200} onChange={event => update(index, { title: event.target.value })} />
         <input aria-label="Price in euro" inputMode="decimal" value={draft.price} onChange={event => update(index, { price: event.target.value })} />
-        <input aria-label="Brand" placeholder="Marke" value={draft.brand} maxLength={120} onChange={event => update(index, { brand: event.target.value })} />
-        <input aria-label="Pack size" placeholder="Packung, z. B. 250 g" value={draft.quantity} maxLength={160} onChange={event => update(index, { quantity: event.target.value })} />
-        <label className="offer-photo-upload">{draft.photo ? <img src={draft.photo} alt="Produktvorschau" /> : 'Produktfoto hinzufügen'}
-          <input type="file" accept="image/*" disabled={photoPending || offers.busy} aria-label={`Produktfoto für ${draft.title}`} onChange={event => void selectPhoto(index, event.target.files?.[0])} />
+        <input aria-label="Brand" placeholder="Brand" value={draft.brand} maxLength={120} onChange={event => update(index, { brand: event.target.value })} />
+        <input aria-label="Pack size" placeholder="Pack size, e.g. 250 g" value={draft.quantity} maxLength={160} onChange={event => update(index, { quantity: event.target.value })} />
+        <label className="offer-photo-upload">{draft.photo ? <img src={draft.photo} alt="Product preview" /> : 'Add product photo'}
+          <input type="file" accept="image/*" disabled={photoPending || offers.busy} aria-label={`Product photo for ${draft.title}`} onChange={event => void selectPhoto(index, event.target.files?.[0])} />
         </label>
-        {!foodGroup(draft.title, draft.brand) && <small>Kein Lebensmittel erkannt</small>}
+        {!foodGroup(draft.title, draft.brand) && <small>Food not recognized</small>}
       </div>)}</div>
       <div className="offer-import-dates"><label>Valid from<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label><label>until<input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} /></label></div>
     </>}
@@ -192,28 +176,29 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
     {failed.map(id => <p className="notice" key={id}>{storeNames[id]} offers could not be updated this time. They will try again at the next update.</p>)}
     {offers.loading && <p className="home-empty">Loading this week’s offers…</p>}
     <section aria-labelledby="offer-favorites-title">
-      <h2 className="offer-heading" id="offer-favorites-title">Eure Favoriten im Angebot <span>{favorites.length}</span></h2>
+      <h2 className="offer-heading" id="offer-favorites-title">Your favorites on offer <span>{favorites.length}</span></h2>
       {favorites.length ? <OfferGroups entries={favorites.slice(0, personalShown)} offerFor={match => match.offer} render={match => <OfferCard key={`${match.favorite.id}:${match.offer.id}`} offer={match.offer} match={match} offers={offers} shopping={shopping} preview={setPurchase} />} />
-        : <p className="home-empty">Keine bestätigten Favoriten im Angebot.</p>}
-      {favorites.length > personalShown && <button type="button" className="offer-more" onClick={() => setPersonalShown(value => value + pageSize)}>Mehr Favoriten</button>}
-      {suggestions.length > 0 && <details className="offer-catalog"><summary>Ähnliche Angebote prüfen ({suggestions.length})</summary>
+        : <p className="home-empty">No confirmed favorite offers.</p>}
+      {favorites.length > personalShown && <button type="button" className="offer-more" onClick={() => setPersonalShown(value => value + pageSize)}>More favorites</button>}
+      {suggestions.length > 0 && <details className="offer-catalog"><summary>Review similar offers ({suggestions.length})</summary>
         <OfferGroups entries={suggestions} offerFor={match => match.offer} render={match => <OfferCard key={`${match.favorite.id}:${match.offer.id}`} offer={match.offer} match={match} offers={offers} shopping={shopping} preview={setPurchase} />} />
       </details>}
     </section>
     <RecipeRecommendations recipes={recipes} offers={offers.offers} matches={matches} loading={recipesLoading} meals={meals} shopping={shopping} preview={setPurchase} />
     {offers.loaded && <details className="offer-catalog" onToggle={event => setCatalog(event.currentTarget.open)}>
-      <summary>Alle Lebensmittelangebote ({offers.offers.length})</summary>
+      <summary>All food offers ({offers.offers.length})</summary>
       {catalog && <>
     <label className="shopping-search-label" htmlFor="offer-search">Search offers</label>
     <div className="shopping-search offer-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="offer-search" type="search" placeholder="Search offers, e.g. Milch" value={search} onChange={event => { setSearch(event.target.value); setShown(pageSize); }} /></div>
     <div className="offer-stores" role="group" aria-label="Stores">{([null, ...stores] as const).map(id => <button type="button" key={id ?? 'all'} aria-pressed={store === id} onClick={() => { setStore(id); setShown(pageSize); }}>{id ? storeNames[id] : 'All'}<small>{id ? counts[id] : offers.offers.length}</small></button>)}</div>
-      {list.length ? <OfferGroups entries={list.slice(0, shown)} offerFor={offer => offer} render={offer => <OfferCard key={offer.id} offer={offer} offers={offers} shopping={shopping} match={byOffer.get(offer.id)} preview={setPurchase} />} /> : <p className="home-empty">Keine passenden Lebensmittelangebote.</p>}
-      {list.length > shown && <button type="button" className="offer-more" onClick={() => setShown(value => value + pageSize)}>Mehr anzeigen ({list.length - shown})</button>}
+      {list.length ? <OfferGroups entries={list.slice(0, shown)} offerFor={offer => offer} render={offer => <OfferCard key={offer.id} offer={offer} offers={offers} shopping={shopping} match={byOffer.get(offer.id)} preview={setPurchase} />} /> : <p className="home-empty">No matching food offers.</p>}
+      {list.length > shown && <button type="button" className="offer-more" onClick={() => setShown(value => value + pageSize)}>Show more ({list.length - shown})</button>}
       </>}
     </details>}
+    {offers.expired.length > 0 && <details className="offer-catalog"><summary>Expired offers ({offers.expired.length})</summary><OfferGroups entries={offers.expired} offerFor={offer => offer} render={offer => <OfferCard key={offer.id} offer={offer} offers={offers} shopping={shopping} preview={setPurchase} />} /></details>}
     {shopping.household && <details className="offer-catalog">
-      <summary>Prospekte und Screenshots{missing.length ? ` · ${missing.length} Läden ohne Angebote` : ''}</summary>
-      {stores.map(id => <div className="offer-brochure" key={id}><strong>{storeNames[id]}</strong><a href={brochureLinks[id]} target="_blank" rel="noreferrer">Prospekt öffnen ↗</a><button type="button" onClick={() => setImporting(id)}>Screenshot hinzufügen</button></div>)}
+      <summary>Brochures and screenshots{missing.length ? ` · ${missing.length} stores without offers` : ''}</summary>
+      {stores.map(id => <div className="offer-brochure" key={id}><strong>{storeNames[id]}</strong><a href={brochureLinks[id]} target="_blank" rel="noreferrer">Open brochure ↗</a><button type="button" onClick={() => setImporting(id)}>Add screenshot</button></div>)}
     </details>}
     {purchase && <PurchasePreview entries={purchase} shopping={shopping} close={() => setPurchase(null)} />}
     {importing && <ScreenshotImport store={importing} offers={offers} onClose={() => setImporting(null)} />}

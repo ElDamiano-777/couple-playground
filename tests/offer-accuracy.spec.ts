@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test';
+import { foodGroup } from '../supabase/functions/_shared/foodOffers';
+import { matchFavorites } from '../supabase/functions/_shared/offerMatching';
+import { currentOffers } from '../src/offers/useOffers';
+
+test('product categories follow the product and known storage, not ingredients', () => {
+  for (const [title, source, expected] of [
+    ['Schweinebraten', 'Obst, Gemüse, Pflanzen', 'Meat & Poultry'],
+    ['Schweinerippchen', '', 'Meat & Poultry'], ['Flammkuchen', 'Tiefkühlkost', 'Frozen Food'],
+    ['Flammkuchen', '', 'Ready Meals'], ['Erdbeer Dessert', '', 'Dairy & Eggs'],
+    ['Äpfel', '', 'Fruit & Vegetables'], ['Lachsfilet', '', 'Fish & Seafood'],
+    ['Gouda', 'Molkereiprodukte, Fette', 'Dairy & Eggs'], ['Mystery product', '', 'Other'],
+  ]) expect(foodGroup(title, '', source), title).toBe(expected);
+  expect(foodGroup('Adventsgesteck', '', 'Obst, Gemüse, Pflanzen')).toBeNull();
+});
+
+test('deduplication retains different sizes and excludes past offers from current results', () => {
+  const base = { id: '1', store: 'kaufland' as const, origin: 'import' as const, household_id: null, title: 'Gouda', brand: 'Test', quantity_text: '200 g', price_cents: 199, regular_price_cents: null, base_price_text: '', category: 'Molkereiprodukte, Fette', valid_from: '2026-11-23', valid_to: '2026-11-29' };
+  const rows = [base, { ...base, id: '2' }, { ...base, id: '3', quantity_text: '400 g' }, { ...base, id: '4', valid_to: '2026-11-25' }];
+  expect(currentOffers(rows, '2026-11-27', '2026-11-29').map(row => row.id)).toEqual(['1', '3']);
+  expect(currentOffers(rows, '2026-11-27', '2026-11-29', true)).toHaveLength(3);
+});
+
+test('broad favorites do not match category words and specific branded products do', () => {
+  const offer = { id: 'a', store: 'aldi_sued' as const, title: 'Gouda', brand: 'Test', price_cents: 199 };
+  expect(matchFavorites([offer], [{ id: '1', name: 'Gouda', brand: 'Test' }])[0].confidence).toBe('sure');
+  expect(matchFavorites([{ ...offer, title: 'Meat' }], [{ id: '2', name: 'Meat', brand: 'Test' }])).toHaveLength(0);
+});

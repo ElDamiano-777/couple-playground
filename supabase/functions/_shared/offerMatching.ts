@@ -30,7 +30,8 @@ export function matchFavorites<O extends MatchableOffer, F extends MatchableFavo
     const base = offerProductName(favorite.name);
     const brand = offerProductName(favorite.brand);
     const flavor = offerProductName(favorite.flavor ?? '');
-    if (!base) continue;
+    // Category labels are not product identities and produce misleading matches.
+    if (!base || /^(?:food|lebensmittel|obst|gemüse|fruit|vegetables|fleisch|meat|käse|cheese|drinks|getränke|dairy|molkerei|snacks)$/.test(base)) continue;
     const expected = flavor && !base.endsWith(' ' + flavor) ? `${base} ${flavor}` : base;
     for (const offer of offers) {
       const decision = decisions.get(`${favorite.id}\u0000${offerKey(offer)}`);
