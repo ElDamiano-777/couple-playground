@@ -48,6 +48,8 @@ function OfferCard({ offer, offers, shopping, match, preview }: {
   const saved = !!favorite || offers.favorites.some(row => sameText(row.name, offer.title) && sameText(row.brand, offer.brand));
   const signedIn = !!shopping.household;
   const priceCondition = hasPriceCondition(offer);
+  const hasSavings = !priceCondition && !!offer.regular_price_cents && offer.regular_price_cents > offer.price_cents;
+  const upcoming = offer.valid_from > offerWeek().today;
   const matchingItem = shopping.items.some(item => !item.bought && item.purchase_plan?.packs.some(pack => pack.offerId === offer.id));
   return <article className={`offer-card${match ? ` offer-card-match offer-card-${match.confidence}` : ''}`}>
     <OfferArt offer={offer} />
@@ -55,12 +57,12 @@ function OfferCard({ offer, offers, shopping, match, preview }: {
       {match && match.confidence !== 'sure' && <span className="offer-match-label">{match.confidence === 'alternative' ? 'Alternative' : 'Possible match'} · {[match.favorite.name, match.favorite.flavor].filter(Boolean).join(' · ')}</span>}
       <button type="button" className="offer-title" onClick={() => setDetails(true)} aria-label={`View details for ${offer.title}`}>{offer.title}</button>
       <small>{[offer.brand, offer.quantity_text].filter(Boolean).join(' · ')}</small>
-      <small className="offer-meta"><span className="offer-store" data-store={offer.store}>{storeNames[offer.store]}</span> {validity(offer)}{offer.base_price_text ? ` · ${germanDecimals(offer.base_price_text)}` : ''}</small>
+      <small className="offer-meta"><span className="offer-store" data-store={offer.store}>{storeNames[offer.store]}</span> <span className="offer-validity" data-upcoming={upcoming}>{validity(offer)}</span>{offer.base_price_text ? ` · ${germanDecimals(offer.base_price_text)}` : ''}</small>
     </div>
     <div className="offer-side">
       <strong className="offer-price">{euro(offer.price_cents)}</strong>{priceCondition && <small>Check conditions</small>}
       {offer.regular_price_cents && offer.regular_price_cents > offer.price_cents && <del className="offer-regular" aria-label={`Regular price ${euro(offer.regular_price_cents)}`}>{euro(offer.regular_price_cents)}</del>}
-      {!priceCondition && offer.regular_price_cents && offer.regular_price_cents > offer.price_cents && <small>Save {euro(offer.regular_price_cents - offer.price_cents)} · {Math.round(100 * (offer.regular_price_cents - offer.price_cents) / offer.regular_price_cents)}%</small>}
+      {hasSavings && offer.regular_price_cents && <><span className="offer-discount">−{Math.round(100 * (offer.regular_price_cents - offer.price_cents) / offer.regular_price_cents)}%</span><small className="offer-saving">Save {euro(offer.regular_price_cents - offer.price_cents)}</small></>}
     </div>
     <div className="offer-actions">
       <button type="button" className="offer-add" disabled={!signedIn || matchingItem || shopping.busy || priceCondition || offer.valid_to < offerWeek().today} onClick={() => preview([{
@@ -199,7 +201,7 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
     <div className="offer-market-grid" role="group" aria-label="Supermarkets">{([null, ...stores] as const).map(id => {
       const count = id ? periodOffers.filter(offer => offer.store === id).length : periodOffers.length;
       const unavailable = id && !count && (screenshotStores.includes(id) || !offers.lastSuccess[id]);
-      return <button type="button" data-store={id ?? 'all'} aria-pressed={store === id} key={id ?? 'all'} onClick={() => { setStore(id); setShown(pageSize); }}><strong className="offer-market-wordmark">{id ? storeNames[id] : 'All stores'}</strong><small>{unavailable ? 'Data unavailable' : `${count} offers`}</small></button>;
+      return <button type="button" data-store={id ?? 'all'} aria-pressed={store === id} key={id ?? 'all'} onClick={() => { setStore(id); setShown(pageSize); }}><strong className="offer-market-wordmark">{id && <img className="offer-market-logo" src={`${import.meta.env.BASE_URL}retailers/${id}.${id === 'lidl' ? 'svg' : 'png'}`} alt="" onError={event => { event.currentTarget.hidden = true; }} />}{id ? storeNames[id] : 'All stores'}</strong><small>{unavailable ? 'Data unavailable' : `${count} offers`}</small></button>;
     })}</div>
     <div className="offer-period" role="group" aria-label="Offer availability"><button type="button" aria-pressed={period === 'now'} onClick={() => { setPeriod('now'); setShown(pageSize); }}>Available now</button><button type="button" aria-pressed={period === 'soon'} onClick={() => { setPeriod('soon'); setShown(pageSize); }}>Coming soon</button></div>
     <section className="offer-favorites" aria-labelledby="offer-favorites-title"><h2 className="offer-heading" id="offer-favorites-title">Favorites on offer <span>{favorites.length}</span></h2>
