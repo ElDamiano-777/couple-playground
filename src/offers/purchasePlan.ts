@@ -59,7 +59,9 @@ export function recipeNeeds(recipe: { recipe_ingredients: string; recipe_serving
   return ingredientDetails(recipe.recipe_ingredients).ingredients.filter(item => !item.heading).map(item => {
     const measured = parseAmount(item.quantity, true);
     const amount = count && measured ? { ...measured, value: measured.value * portions / count } : null;
-    return { name: item.name, amount, text: [amount ? amountLabel(amount) : item.quantity, item.alternative].filter(Boolean).join(' · ') };
+    const spoon = /(?:^|\s)(el|tl|tbsp|tsp)\.?$/i.exec(item.quantity);
+    const spoonLabel = amount && spoon ? `${amountLabel({ value: amount.value / (/^(?:el|tbsp)$/i.test(spoon[1]) ? 15 : 5), unit: 'pc' }).replace(/ pieces$/, '')} ${/^(?:el|tbsp)$/i.test(spoon[1]) ? 'tbsp' : 'tsp'}` : null;
+    return { name: item.name, amount, text: [spoonLabel ?? (amount ? amountLabel(amount) : item.quantity), item.alternative].filter(Boolean).join(' · ') };
   });
 }
 
@@ -105,6 +107,7 @@ const ingredients = [
   ['gnocchi', 'frische gnocchi'],
   ['quark', 'speisequark'],
   ['zwiebel', 'zwiebeln', 'onion', 'onions'],
+  ['champignons', 'champignon', 'pilze', 'pilz', 'mushroom', 'mushrooms'],
   ['knoblauch', 'garlic'],
   ['möhre', 'möhren', 'karotten', 'carrot', 'carrots'],
   ['grüne bohnen', 'green beans'],
@@ -197,11 +200,22 @@ export const packLabel = (pack: Pack, today: string) =>
 
 /** Pantry staples do not make a recipe relevant on their own. */
 export function isMainIngredient(name: string) {
-  return !/^(?:[\p{L}-]*butter|[\p{L}-]*öl|[\p{L} -]* oil|oil|salt|salz|pepper|pfeffer|spice|spices|gewürz(?:e)?|zucker|sugar|water|wasser|flour|mehl)$/iu.test(name.trim());
+  return !/^(?:[\p{L}-]*butter|[\p{L}-]*öl|[\p{L} -]* oil|oil|(?:rote |red )?zwiebel(?:n)?|onion|onions|shallot|shallots|knoblauch|garlic|salt|salz|pepper|pfeffer|spice|spices|gewürz(?:e)?|zucker|sugar|water|wasser|flour|mehl)$/iu.test(name.trim());
 }
-export function recipeMatchScore(lines: { need: Need; plan: PurchasePlan; saving: number; matchingOffer?: Offer }[]) {
+type MatchLine = { need: Need; plan: PurchasePlan; saving: number; matchingOffer?: Offer };
+export function recipeMatchTier(lines: MatchLine[]): 'Best deals' | 'Good deals' | 'More ideas' | null {
+  const matched = lines.filter(line => !!line.matchingOffer || line.plan.packs.length > 0);
+  const main = matched.filter(line => isMainIngredient(line.need.name));
+  if (!main.length) return null;
+  if (matched.length >= 2 && main.some(line => line.plan.packs.length > 0)) return 'Best deals';
+  if (main.some(line => line.plan.packs.length > 0)) return 'Good deals';
+  return 'More ideas';
+}
+export function recipeMatchScore(lines: MatchLine[]) {
+  const tier = recipeMatchTier(lines);
+  if (!tier) return null;
   const matched = lines.filter(line => !!line.matchingOffer || line.plan.packs.length > 0);
   const mains = matched.filter(line => isMainIngredient(line.need.name)).length;
-  if (mains === 0) return null;
-  return mains * 100 + (matched.length / Math.max(1, lines.length)) * 50 + matched.length * 10 + Math.min(20, matched.reduce((sum, line) => sum + line.saving, 0) / 100);
+  const rank = tier === 'Best deals' ? 3000 : tier === 'Good deals' ? 2000 : 1000;
+  return rank + mains * 100 + (matched.length / Math.max(1, lines.length)) * 50 + matched.length * 10 + Math.min(20, matched.reduce((sum, line) => sum + line.saving, 0) / 100);
 }

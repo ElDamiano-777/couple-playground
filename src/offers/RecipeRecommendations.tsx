@@ -4,7 +4,7 @@ import type { FolderEntry } from '../collections/useFolderEntries';
 import type { PurchaseChange, SharedShoppingState } from '../shared/useSharedShopping';
 import { localDate, monday, type MealPlanState } from '../meals/useMealPlan';
 import { euro, storeNames } from '../../supabase/functions/_shared/offerMatching';
-import { combineNeeds, hasPriceCondition, offerMatchesIngredient, packLabel, purchaseLine, recipeNeeds, recipeMatchScore, type Need } from './purchasePlan';
+import { combineNeeds, hasPriceCondition, offerMatchesIngredient, packLabel, purchaseLine, recipeNeeds, recipeMatchScore, recipeMatchTier, type Need } from './purchasePlan';
 import { offerWeek, type Offer, type OfferMatch } from './useOffers';
 
 export default function RecipeRecommendations({ recipes, offers, matches, loading, meals, shopping, preview }: {
@@ -44,7 +44,8 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
     const comparable = lines.reduce((sum, line) => sum + line.comparable, 0);
     const earliest = offersUsed.reduce((date, pack) => pack.from > date ? pack.from : date, today);
     const score = recipeMatchScore(lines);
-    return { recipe, ingredients, needs, lines, offersUsed, unpricedOffers, missing, total, saving, comparable, earliest, score };
+    const tier = recipeMatchTier(lines);
+    return { recipe, ingredients, needs, lines, offersUsed, unpricedOffers, missing, total, saving, comparable, earliest, score, tier };
   }).filter(result => result.score !== null)
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
   [recipes, portions, atHome, offers, today]);
@@ -72,7 +73,7 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
     {meals.error && <p role="alert">{meals.error}</p>}
     {loading ? <p>Loading recipes…</p> : !recommendations.length ? <p className="home-empty">No matching recipe offers right now.</p> : <>
       <label>Servings <input type="number" min="1" max="24" value={portions} onChange={event => setPortions(Math.min(24, Math.max(1, Math.floor(Number(event.target.value) || 1))))} /></label>
-      {(showAll ? recommendations : recommendations.slice(0, 2)).map(({ recipe, ingredients, needs, lines, offersUsed, unpricedOffers, missing, total, saving, comparable, earliest }) => {
+      {(showAll ? recommendations : recommendations.slice(0, 2)).map(({ recipe, ingredients, needs, lines, offersUsed, unpricedOffers, missing, total, saving, comparable, earliest, tier }) => {
         const selected = mealDates[recipe.id] || '';
         const reasons = [
           ...offersUsed.map(pack => `${pack.title} (${storeNames[pack.store]})`),
@@ -84,7 +85,7 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
         return <details className="offer-recipe" key={recipe.id}>
           <summary>
             {(recipe.recipe_photo || recipe.recipe_image_url) && <img className="offer-recipe-photo" src={recipe.recipe_photo || recipe.recipe_image_url || undefined} alt="" loading="lazy" />}<strong>{recipe.title}</strong>
-            <span className="offer-recipe-reasons">On offer: {[...new Set(reasons)].join(', ')}</span>
+            <span className="offer-recipe-reasons">{tier} · On offer: {[...new Set(reasons)].join(', ')}</span>
             <span className="offer-recipe-saving">{missing ? total > 0 ? `Shopping cost: ${euro(total)} for matched packages · ${missing} ingredients without verified prices` : 'Cost unknown'
               : coverage < lines.length ? `Shopping cost: ${euro(total)} for matched packages` : `Shopping cost: ${euro(total)} for ${portions} servings`}</span>
             <small>{saving > 0 ? fullComparison ? `${euro(saving)} saved compared with ${euro(total + saving)} regular prices` : `${euro(saving)} saved on packs with verified regular prices` : 'No verified savings'}{earliest > today ? ` · Some offers start ${earliest}` : ''}</small>
