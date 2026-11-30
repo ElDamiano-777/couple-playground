@@ -221,3 +221,7 @@
 :root[data-theme=dark] .offer-saving { color:#b4d7c2; }
 :root[data-theme=dark] .offers-page .offer-price { color:#9de4ba; }
 :root[data-theme=dark] .offers-page .offer-regular { color:#bdb7c8; }
+.offer-subcategories { display:flex; gap:6px; overflow-x:auto; padding:6px 0; }
+.offer-subcategories button { flex:none; min-height:40px; padding:6px 12px; border:1px solid #d8cce3; border-radius:999px; background:transparent; color:inherit; }
+.offer-subcategories button[aria-pressed=true] { background:#e8d7f1; border-color:#a174bc; }
+:root[data-theme=dark] .offer-subcategories button[aria-pressed=true] { background:#514064; color:#fff; }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { foodGroup, isRestrictedOffer } from '../supabase/functions/_shared/foodOffers';
+import { classifyOffer, foodGroup, isRestrictedOffer } from '../supabase/functions/_shared/foodOffers';
 import { matchFavorites } from '../supabase/functions/_shared/offerMatching';
 import { currentOffers } from '../src/offers/useOffers';
 
@@ -57,4 +57,22 @@ test('product type wins over fruit, vegetable, and flavor words', () => {
   for (const [title, source, expected] of examples) expect(foodGroup(title, '', source), title).toBe(expected);
   expect(foodGroup('Froop 150 g, Erdbeere', 'MÜLLER', 'Gekühlte Produkte')).toBe('Dairy & Eggs');
   expect(foodGroup('Samt 270 g, Erdbeere', 'SCHWARTAU', 'Markenartikel')).toBe('Pantry');
+});
+
+
+test('specific product taxonomy does not mistake flavors for fresh produce', () => {
+  const examples = [
+    ['Soft Cake Orange', 'Griesson', 'Sweets & Snacks', 'Cookies'], ['Nutella B-Ready', '', 'Sweets & Snacks', 'Chocolate'],
+    ['Biscoff', 'Lotus', 'Sweets & Snacks', 'Cookies'], ['Knoppers Minis', '', 'Sweets & Snacks', 'Waffles'],
+    ['Fruchtjoghurt', '', 'Dairy & Eggs', 'Yogurt'], ['Mango-Lassi', '', 'Dairy & Eggs', 'Yogurt'],
+    ['Gewürzquark', '', 'Dairy & Eggs', 'Quark'], ['Fresh oranges', '', 'Fruit & Vegetables', 'Fresh Fruit'],
+    ['Fresh lemons', '', 'Fruit & Vegetables', 'Fresh Fruit'], ['Fresh apples', '', 'Fruit & Vegetables', 'Fresh Fruit'],
+    ['Kiwi', '', 'Fruit & Vegetables', 'Fresh Fruit'], ['Oliven-Mix', '', 'Pantry', 'Antipasti'],
+  ];
+  for (const [title, brand, category, subcategory] of examples) expect(classifyOffer(title, brand), title).toMatchObject({category, subcategory});
+  expect(classifyOffer('Karotten').subcategory).toBe('Vegetables');
+  expect(classifyOffer('Petersilie').subcategory).toBe('Fresh Herbs');
+  expect(classifyOffer('Champignons').subcategory).toBe('Mushrooms');
+  expect(classifyOffer('Mystery Orange').category).toBe('Other');
+  expect(classifyOffer('Raclette Classic', 'EMMI', 'Molkereiprodukte, Fette')).toMatchObject({category:'Dairy & Eggs', subcategory:'Cheese'});
 });

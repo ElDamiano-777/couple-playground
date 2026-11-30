@@ -164,6 +164,7 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
   const [showFavorites, setShowFavorites] = useState(false);
   const [store, setStore] = useState<StoreId | null>(null);
   const [category, setCategory] = useState('');
+  const [subcategory, setSubcategory] = useState('');
   const [period, setPeriod] = useState<'now' | 'soon'>('now');
   const [search, setSearch] = useState('');
   const [minPrice, setMinPrice] = useState('');
@@ -179,7 +180,9 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
     && (!query || `${offer.brand} ${offer.title} ${offer.quantity_text}`.toLocaleLowerCase('de-DE').includes(query))
     && (!minPrice || offer.price_cents >= Number(minPrice.replace(',', '.')) * 100)
     && (!maxPrice || offer.price_cents <= Number(maxPrice.replace(',', '.')) * 100));
-  const filtered = eligible.filter(offer => !category || offer.category === category);
+  const inCategory = eligible.filter(offer => !category || offer.category === category);
+  const filtered = inCategory.filter(offer => !subcategory || offer.subcategory === subcategory);
+  const subcategories = [...new Set(inCategory.map(offer => offer.subcategory).filter((value): value is string => !!value))].sort();
   const list = [...filtered].sort((a, b) => sort === 'price' ? a.price_cents - b.price_cents
     : sort === 'discount' ? (discount(b) ?? -1) - (discount(a) ?? -1)
     : a.title.localeCompare(b.title, 'de'));
@@ -188,7 +191,7 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
   const favorites = matches.filter(match => match.confidence === 'sure');
   const suggestions = matches.filter(match => match.confidence !== 'sure');
   const byOffer = new Map(matches.map(match => [match.offer.id, match]));
-  function reset() { setStore(null); setCategory(''); setPeriod('now'); setSearch(''); setMinPrice(''); setMaxPrice(''); setSort('relevance'); setShown(pageSize); }
+  function reset() { setStore(null); setCategory(''); setSubcategory(''); setPeriod('now'); setSearch(''); setMinPrice(''); setMaxPrice(''); setSort('relevance'); setShown(pageSize); }
   const renderCard = (offer: Offer, key = offer.id, match = byOffer.get(offer.id)) => <OfferCard key={key} offer={offer} offers={offers} shopping={shopping} match={match} preview={setPurchase} />;
   return <section className="preview-page offers-page">
     <button className="text-action navigation-back" onClick={onBack}>← {backLabel}</button>
@@ -210,10 +213,10 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
       {favorites.length > 4 && <button type="button" className="offer-more" onClick={() => setShowFavorites(!showFavorites)}>{showFavorites ? 'Show fewer favorites' : 'Show all favorites'}</button>}
       {suggestions.length > 0 && <details><summary>Review similar offers ({suggestions.length})</summary><div className="offer-product-grid">{suggestions.map(match => renderCard(match.offer, `${match.favorite.id}:${match.offer.id}`, match))}</div></details>}
     </section>
-    <section aria-labelledby="offer-categories-title"><h2 className="offer-heading" id="offer-categories-title">Browse categories</h2><div className="offer-category-grid">{Object.entries(categoryIcons).map(([name, icon]) => <button type="button" data-category={name} aria-pressed={category === name} key={name} onClick={() => { setCategory(category === name ? '' : name); setShown(pageSize); }}><span><ProductIllustration name={icon} /></span>{name}<small aria-hidden="true">{eligible.filter(offer => offer.category === name).length}</small></button>)}</div></section>
-    <section aria-labelledby="offer-catalog-title"><div className="offer-catalog-heading"><h2 className="offer-heading" id="offer-catalog-title">Product catalog <span>{list.length}</span></h2><button type="button" onClick={reset}>Reset filters</button></div>
+    <section aria-labelledby="offer-categories-title"><h2 className="offer-heading" id="offer-categories-title">Browse categories</h2><div className="offer-category-grid">{Object.entries(categoryIcons).map(([name, icon]) => <button type="button" data-category={name} aria-pressed={category === name} key={name} onClick={() => { setCategory(category === name ? '' : name); setSubcategory(''); setShown(pageSize); }}><span><ProductIllustration name={icon} /></span>{name}<small aria-hidden="true">{eligible.filter(offer => offer.category === name).length}</small></button>)}</div></section>
+    <section aria-labelledby="offer-catalog-title">{category && subcategories.length > 0 && <div className="offer-subcategories" role="group" aria-label="Subcategories"><button type="button" aria-pressed={!subcategory} onClick={() => { setSubcategory(''); setShown(pageSize); }}>All <small>{inCategory.length}</small></button>{subcategories.map(name => <button type="button" key={name} aria-pressed={subcategory === name} onClick={() => { setSubcategory(name); setShown(pageSize); }}>{name} <small>{inCategory.filter(offer => offer.subcategory === name).length}</small></button>)}</div>}<div className="offer-catalog-heading"><h2 className="offer-heading" id="offer-catalog-title">Product catalog <span>{list.length}</span></h2><button type="button" onClick={reset}>Reset filters</button></div>
       <div className="offer-toolbar"><button type="button" className="offer-filter-button" aria-expanded={filtersOpen} aria-controls="offer-filter-panel" onClick={() => setFiltersOpen(!filtersOpen)}>Filters{(minPrice || maxPrice || sort !== 'relevance') ? ' •' : ''}</button><div className="offer-view-toggle" role="group" aria-label="View style"><button type="button" aria-label="Grid view" aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}>▦</button><button type="button" aria-label="List view" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>☰</button></div></div>
-      {(store || category || search || minPrice || maxPrice || sort !== 'relevance' || period !== 'now') && <p className="offer-active-filters">Active: {[store && storeNames[store], category, search && `“${search}”`, minPrice && `Min €${minPrice}`, maxPrice && `Max €${maxPrice}`, sort !== 'relevance' && `Sort: ${sort}`, period === 'soon' && 'Coming soon'].filter(Boolean).join(' · ')}</p>}
+      {(store || category || search || minPrice || maxPrice || sort !== 'relevance' || period !== 'now') && <p className="offer-active-filters">Active: {[store && storeNames[store], category, subcategory, search && `“${search}”`, minPrice && `Min €${minPrice}`, maxPrice && `Max €${maxPrice}`, sort !== 'relevance' && `Sort: ${sort}`, period === 'soon' && 'Coming soon'].filter(Boolean).join(' · ')}</p>}
       {filtersOpen && <div className="offer-filter-panel" id="offer-filter-panel"><label>Min €<input inputMode="decimal" value={minPrice} onChange={event => setMinPrice(event.target.value)} /></label><label>Max €<input inputMode="decimal" value={maxPrice} onChange={event => setMaxPrice(event.target.value)} /></label><label>Sort<select value={sort} onChange={event => setSort(event.target.value)}><option value="relevance">Relevance</option><option value="price">Price</option><option value="discount">Discount</option></select></label><button type="button" onClick={() => setFiltersOpen(false)}>Done</button></div>}
       {list.length ? <div className={layout === 'grid' ? 'offer-product-grid' : 'offer-product-list'}>{list.slice(0, shown).map(offer => renderCard(offer))}</div> : <p className="home-empty">No offers match these filters.</p>}
       {list.length > shown && <button type="button" className="offer-more" onClick={() => setShown(value => value + pageSize)}>Show more ({list.length - shown})</button>}
