@@ -9,7 +9,7 @@ test('food catalog and combined recipe pack preview work on the shopping list', 
   await server.attach(context);
   await page.clock.setFixedTime(new Date('2026-11-27T12:00:00Z'));
   const offer = { origin: 'import', household_id: null, store: 'lidl', category: 'Markenartikel', brand: 'Testmarke',
-    valid_from: '2026-11-28', valid_to: '2026-11-29', regular_price_cents: null, base_price_text: '' };
+    valid_from: '2026-11-26', valid_to: '2026-11-29', regular_price_cents: null, base_price_text: '' };
   await context.route(`${api}/rest/v1/offers?**`, route => route.fulfill({ json: [
     { ...offer, id: 'gouda-large', title: 'Gouda', quantity_text: '300 g', price_cents: 220, regular_price_cents: 310 },
     { ...offer, id: 'gouda-small', title: 'Gouda', quantity_text: '100 g', price_cents: 130, regular_price_cents: 180 },
@@ -50,46 +50,43 @@ test('food catalog and combined recipe pack preview work on the shopping list', 
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Shopping', exact: true }).click();
   await page.getByRole('button', { name: /This week’s offers/ }).click();
-  const catalog = page.getByText('All food offers (3)');
+  const catalog = page.getByRole('heading', { name: 'Product catalog' });
   await expect(catalog).toBeVisible();
-  const favorites = page.getByRole('region', { name: /Your favorites on offer/ });
+  const favorites = page.getByRole('region', { name: /Favorites on offer/ });
   await expect(favorites.locator('.offer-art img')).toHaveCount(0);
-  await expect(page.getByRole('searchbox', { name: 'Search offers' })).toHaveCount(0);
-  await catalog.click();
+  await expect(page.getByRole('searchbox', { name: 'Search products and brands' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Äpfel' })).toBeVisible();
-  const store = page.locator('.offer-catalog .offer-store-group').filter({ has: page.getByRole('heading', { name: 'Lidl', exact: true }) });
-  await expect(store.getByRole('heading', { name: 'Lidl' })).toBeVisible();
-  await expect(store.getByRole('heading', { name: 'Dairy & Eggs' })).toBeVisible();
   await expect(page.getByText('Adventsgesteck')).toHaveCount(0);
-  await expect(page.locator('.offer-catalog').getByText('Testmarke · 300 g')).toBeVisible();
-  await expect(page.locator('.offer-catalog').getByText('Testmarke · 100 g')).toBeVisible();
+  await expect(page.getByText('Testmarke · 300 g').first()).toBeVisible();
+  await expect(page.getByText('Testmarke · 100 g').first()).toBeVisible();
 
   for (const recipe of ['Toast', 'Auflauf']) {
     const card = page.locator('.offer-recipe').filter({ hasText: recipe });
     await card.locator('summary').click();
     await expect(card).toContainText('1,30 €');
-    await expect(card).toContainText('0,50 € günstiger');
-    await expect(card).toContainText('Im Angebot: Gouda (Lidl)');
-    await expect(card).toContainText('Einkauf ab 2026-11-28');
-    await card.getByRole('checkbox', { name: 'Für gemeinsamen Einkauf auswählen' }).check();
+    await expect(card).toContainText('0,50 € saved');
+    await expect(card).toContainText('On offer: Gouda (Lidl)');
+    await expect(card).toContainText('Until 2026-11-29');
+    await card.getByRole('checkbox', { name: 'Select for shared shopping' }).check();
   }
   await expect(page.getByText('Mehlsuppe', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'View all recipes' }).click();
   const appleRecipe = page.locator('.offer-recipe').filter({ hasText: 'Apfeldessert' });
   await appleRecipe.locator('summary').click();
-  await appleRecipe.getByRole('button', { name: 'Auf die Einkaufsliste' }).click();
+  await appleRecipe.getByRole('button', { name: 'Add to shopping list' }).click();
   await expect(page.getByText('Shopping list updated.')).toBeVisible();
   expect(saved[0]?.name).toBe('Äpfel');
-  await expect(page.getByRole('dialog', { name: 'Einkauf prüfen' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Review shopping' })).toHaveCount(0);
   const firstRecipe = page.locator('.offer-recipe').filter({ hasText: 'Toast' });
-  await firstRecipe.getByLabel('Wochentag für Toast').selectOption('2026-11-30');
-  await firstRecipe.getByRole('button', { name: 'Im Wochenplan speichern' }).click();
-  await expect(firstRecipe.getByRole('status')).toContainText('Montag');
+  await firstRecipe.getByLabel('Day for Toast').selectOption('2026-11-30');
+  await firstRecipe.getByRole('button', { name: 'Plan dinner' }).click();
+  await expect(firstRecipe.getByRole('status')).toContainText('Monday');
   expect(dinner).toEqual({ p_recipe_id: 'recipe-0', p_week_start: '2026-11-30', p_day_index: 0 });
-  await page.getByRole('button', { name: 'Ausgewählte Rezepte gemeinsam prüfen' }).click();
-  const preview = page.getByRole('dialog', { name: 'Einkauf prüfen' });
+  await page.getByRole('button', { name: 'Review selected recipes' }).click();
+  const preview = page.getByRole('dialog', { name: 'Review shopping' });
   await expect(preview).toContainText('200 g');
   await expect(preview).toContainText('1 × 300 g · Lidl · 2,20 €');
-  await preview.getByRole('button', { name: 'Einkauf übernehmen' }).click();
+  await preview.getByRole('button', { name: 'Save to shopping list' }).click();
   await expect(preview).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Shopping', exact: true }).click();
   const list = page.getByRole('region', { name: 'Items to buy' });

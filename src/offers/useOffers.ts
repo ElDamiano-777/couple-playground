@@ -42,11 +42,15 @@ const columns = 'id,store,source_id,origin,household_id,title,brand,quantity_tex
 export function isoDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
-/** Monday and Sunday of the current Offer week, as local ISO dates. */
+/** Retail promotions use the calendar date in Germany, regardless of device timezone. */
 export function offerWeek(now = new Date()) {
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7);
-  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
-  return { today: isoDate(now), monday: isoDate(monday), sunday: isoDate(sunday) };
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const value = (type: string) => parts.find(part => part.type === type)?.value ?? '';
+  const today = `${value('year')}-${value('month')}-${value('day')}`;
+  const date = new Date(`${today}T12:00:00Z`);
+  const monday = new Date(date); monday.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  const sunday = new Date(monday); sunday.setUTCDate(monday.getUTCDate() + 6);
+  return { today, monday: monday.toISOString().slice(0, 10), sunday: sunday.toISOString().slice(0, 10) };
 }
 
 export function currentOffers(rows: Offer[], today: string, sunday = offerWeek().sunday, includeExpired = false) {
@@ -75,7 +79,6 @@ async function loadAllOffers(sunday: string, since: string) {
 
 export function useOffers(userId: string | undefined, household: string | null, active: boolean) {
   const [rows, setRows] = useState<Offer[]>([]);
-  const [expired, setExpired] = useState<Offer[]>([]);
   const [runs, setRuns] = useState<ImportRun[]>([]);
   const [favorites, setFavorites] = useState<OfferFavorite[]>([]);
   const [rejections, setRejections] = useState<MatchRejection[]>([]);
@@ -90,13 +93,12 @@ export function useOffers(userId: string | undefined, household: string | null, 
 
   const load = useCallback(async () => {
     const requested = scope;
-    const { today, sunday } = offerWeek();
-    const previous = new Date(`${today}T12:00:00`);
-    previous.setDate(previous.getDate() - 30);
+    const { today } = offerWeek();
+    const until = '9999-12-31';
     setLoading(true);
     try {
       const [offers, latestRuns, favoriteRows, rejectionRows] = await Promise.all([
-        loadAllOffers(sunday, isoDate(previous)),
+        loadAllOffers(until, today),
         supabase.from('offer_import_runs').select('store,status,started_at,finished_at').order('started_at', { ascending: false }).limit(20),
         household ? supabase.from('shopping_favorites').select('id,name,brand,quantity,size,flavor,category').eq('household_id', household) : Promise.resolve({ data: [], error: null }),
         household ? supabase.from('offer_match_rejections').select('*').eq('household_id', household) : Promise.resolve({ data: [], error: null }),
@@ -104,8 +106,7 @@ export function useOffers(userId: string | undefined, household: string | null, 
       if (current.current !== requested) return;
       if (latestRuns.error || favoriteRows.error || rejectionRows.error) throw latestRuns.error ?? favoriteRows.error ?? rejectionRows.error;
       loadedScope.current = requested;
-      setRows(currentOffers(offers, today));
-      setExpired(currentOffers(offers, today, sunday, true).filter(offer => offer.valid_to < today));
+      setRows(currentOffers(offers, today, until));
       setRuns(latestRuns.data as ImportRun[]);
       setFavorites(favoriteRows.data as OfferFavorite[]);
       setRejections(rejectionRows.data as MatchRejection[]);
@@ -119,7 +120,7 @@ export function useOffers(userId: string | undefined, household: string | null, 
   }, [scope, household]);
 
   useEffect(() => {
-    setRows([]); setExpired([]); setFavorites([]); setRejections([]); setLoaded(false);
+    setRows([]); setFavorites([]); setRejections([]); setLoaded(false);
   }, [scope]);
   useEffect(() => {
     if (!active) return;
@@ -137,9 +138,14 @@ export function useOffers(userId: string | undefined, household: string | null, 
   }, [active, load]);
 
   const inScope = loadedScope.current === scope;
-  const matches = useMemo(() => inScope ? matchFavorites(rows, favorites.filter(favorite => favorite.category !== 'Pets'), rejections) : [], [inScope, rows, favorites, rejections]);
+  const today = offerWeek().today;
+  const activeRows = rows.filter(row => row.valid_from <= today && row.valid_to >= today);
+  const allMatches = useMemo(() => inScope ? matchFavorites(rows, favorites.filter(favorite => favorite.category !== 'Pets'), rejections) : [], [inScope, rows, favorites, rejections]);
+  const matches = allMatches.filter(match => match.offer.valid_from <= today && match.offer.valid_to >= today);
   // Latest finished or running import per automatic Store.
   const latestRun = useMemo(() => Object.fromEntries(automaticStores.map(store => [store, runs.find(run => run.store === store) ?? null])) as Record<StoreId, ImportRun | null>, [runs]);
+
+  const lastSuccess = Object.fromEntries(automaticStores.map(store => [store, runs.find(run => run.store === store && run.status === 'ok' && run.finished_at)?.finished_at ?? null])) as Record<StoreId, string | null>;
 
   async function mutate(action: () => Promise<boolean>) {
     if (busy) return false;
@@ -185,6 +191,6 @@ export function useOffers(userId: string | undefined, household: string | null, 
     return true;
   });
 
-  return { offers: inScope ? rows : [], expired: inScope ? expired : [], favorites: inScope ? favorites : [], matches, latestRun, loading: loading && !loaded, loaded, busy, error, reload: load, saveFavorite, decideMatch, saveScreenshotOffers, removeOffer };
+  return { offers: inScope ? activeRows : [], allOffers: inScope ? rows : [], allMatches, lastSuccess, favorites: inScope ? favorites : [], matches, latestRun, loading: loading && !loaded, loaded, busy, error, reload: load, saveFavorite, decideMatch, saveScreenshotOffers, removeOffer };
 }
 export type OffersState = ReturnType<typeof useOffers>;

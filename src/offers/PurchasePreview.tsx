@@ -31,20 +31,20 @@ export default function PurchasePreview({ entries, shopping, close }: {
     existingNotes: existing?.notes, existingPlan: existing?.purchase_plan ?? null,
   }));
   return <div className="shopping-detail-overlay"><section className="shopping-detail-card offer-import" role="dialog" aria-modal="true" aria-labelledby="purchase-preview-title">
-    <h2 id="purchase-preview-title">Einkauf prüfen</h2>
+    <h2 id="purchase-preview-title">Review shopping</h2>
     <div className="offer-preview-items">{rows.map(({ entry, index, name, existing, selected, invalid }) => <div className="offer-brochure" key={index}>
       <label><input type="checkbox" checked={selected} onChange={event => setChoices({ ...choices, [index]: event.target.checked })} /> {entry.name}</label>
       {entry.notes && <small>{entry.notes}</small>}
       {entry.plan.packs.map(pack => <small key={pack.offerId}>{packLabel(pack, today)}</small>)}
-      {existing && <small>Schon auf der Liste: {existing.name}{existing.notes ? ` · ${existing.notes}` : ''}. Mit Häkchen ersetzt ihr den Einkaufsplan für diesen Eintrag.</small>}
-      {!entry.plan.need && !entry.plan.packs.length && <small>Menge unklar. Bitte prüfen und einzeln auswählen.</small>}
-      {invalid && <small role="alert">Derselbe Eintrag ist zweimal ausgewählt. Namen unterscheiden oder einen Eintrag abwählen.</small>}
-      {(invalid || (!entry.plan.need && !entry.plan.packs.length)) && <input aria-label={`Listenname für ${entry.name}`} value={name} maxLength={200} onChange={event => setNames({ ...names, [index]: event.target.value })} />}
+      {existing && <small>Already on the list: {existing.name}{existing.notes ? ` · ${existing.notes}` : ''}. Selecting this replaces the purchase plan for this item.</small>}
+      {!entry.plan.need && !entry.plan.packs.length && <small>Quantity is unclear. Review and select this item individually.</small>}
+      {invalid && <small role="alert">This item is selected twice. Change a name or deselect one.</small>}
+      {(invalid || (!entry.plan.need && !entry.plan.packs.length)) && <input aria-label={`List name for ${entry.name}`} value={name} maxLength={200} onChange={event => setNames({ ...names, [index]: event.target.value })} />}
     </div>)}</div>
     {shopping.error && <p role="alert">{shopping.error}</p>}
     <div className="shopping-edit-actions">
-      <button type="button" className="primary" disabled={!changes.length || conflicts || shopping.busy || !shopping.household} onClick={() => void shopping.savePurchasePreview(changes).then(saved => { if (saved) close(); })}>Einkauf übernehmen</button>
-      <button type="button" className="text-action" disabled={shopping.busy} onClick={close}>Schließen</button>
+      <button type="button" className="primary" disabled={!changes.length || conflicts || shopping.busy || !shopping.household} onClick={() => void shopping.savePurchasePreview(changes).then(saved => { if (saved) close(); })}>Save to shopping list</button>
+      <button type="button" className="text-action" disabled={shopping.busy} onClick={close}>Close</button>
     </div>
   </section></div>;
 }

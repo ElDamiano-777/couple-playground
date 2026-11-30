@@ -304,7 +304,7 @@ export default function SharedShopping({
             const today = offerWeek().today;
             const prices = active.map(item => {
               const packs = item.purchase_plan?.packs;
-              return packs?.length ? packs.some(pack => pack.to < today) ? null : packTotal(packs) / 100 : packPrice(item.name);
+              return packs?.length ? packs.some(pack => pack.to < today || pack.from > today) ? null : packTotal(packs) / 100 : packPrice(item.name);
             });
             const total = prices.reduce<number>((sum, price) => sum + (price ?? 0), 0);
             const unpriced = prices.filter(price => price === null).length;

@@ -17,6 +17,7 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
   preview: (entries: PurchaseChange[]) => void;
 }) {
   const [portions, setPortions] = useState(2);
+  const [showAll, setShowAll] = useState(false);
   const [atHome, setAtHome] = useState<Record<string, boolean>>({});
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const [mealDates, setMealDates] = useState<Record<string, string>>({});
@@ -25,7 +26,7 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
   const dates = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(`${today}T12:00:00`);
     date.setDate(date.getDate() + index);
-    return { date: localDate(date), label: date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'numeric' }) };
+    return { date: localDate(date), label: date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'numeric' }) };
   });
   const recommendations = useMemo(() => recipes.map(recipe => {
     const ingredients = recipeNeeds(recipe, portions);
@@ -37,8 +38,8 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
       const match = offers.find(offer => offer.valid_to >= today && !hasPriceCondition(offer) && offerMatchesIngredient(line.need, offer));
       return match ? [match] : [];
     });
-    const missing = lines.filter(line => line.cents === null).length;
-    const total = lines.reduce((sum, line) => sum + (line.cents ?? 0), 0);
+    const missing = lines.filter(line => !line.plan.packs.length).length;
+    const total = lines.reduce((sum, line) => sum + (line.plan.packs.length ? (line.cents ?? 0) : 0), 0);
     const saving = lines.reduce((sum, line) => sum + line.saving, 0);
     const comparable = lines.reduce((sum, line) => sum + line.comparable, 0);
     const earliest = offersUsed.reduce((date, pack) => pack.from > date ? pack.from : date, today);
@@ -74,49 +75,50 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
     if (saved) setPlanned(previous => ({ ...previous, [recipe.id]: selected }));
   }
   return <section className="offer-recipes" aria-labelledby="offer-recipes-title">
-    <h2 className="offer-heading" id="offer-recipes-title">Passende Rezepte dieser Woche</h2>
+    <h2 className="offer-heading" id="offer-recipes-title">Cook & save this week</h2>
     {meals.error && <p role="alert">{meals.error}</p>}
-    {loading ? <p>Rezepte werden geladen…</p> : !recommendations.length ? <p className="home-empty">Für eure gespeicherten Rezepte sind gerade keine passenden Packungsangebote berechenbar.</p> : <>
-      <label>Portionen <input type="number" min="1" max="24" value={portions} onChange={event => setPortions(Math.min(24, Math.max(1, Math.floor(Number(event.target.value) || 1))))} /></label>
-      {recommendations.map(({ recipe, ingredients, needs, lines, offersUsed, unpricedOffers, missing, total, saving, comparable, earliest }) => {
+    {loading ? <p>Loading recipes…</p> : !recommendations.length ? <p className="home-empty">No matching recipe offers right now.</p> : <>
+      <label>Servings <input type="number" min="1" max="24" value={portions} onChange={event => setPortions(Math.min(24, Math.max(1, Math.floor(Number(event.target.value) || 1))))} /></label>
+      {(showAll ? recommendations : recommendations.slice(0, 2)).map(({ recipe, ingredients, needs, lines, offersUsed, unpricedOffers, missing, total, saving, comparable, earliest }) => {
         const selected = mealDates[recipe.id] || '';
         const reasons = [
           ...offersUsed.map(pack => `${pack.title} (${storeNames[pack.store]})`),
-          ...unpricedOffers.map(offer => `${offer.title} (${storeNames[offer.store]}, Packungsbedarf unklar)`),
+          ...unpricedOffers.map(offer => `${offer.title} (${storeNames[offer.store]}, pack size unclear)`),
         ];
         const coverage = lines.filter(line => line.plan.packs.length).length;
         const steps = instructionSteps(recipe.recipe_instructions || '');
         const fullComparison = missing === 0 && coverage === lines.length && comparable === offersUsed.length;
         return <details className="offer-recipe" key={recipe.id}>
           <summary>
-            <strong>{recipe.title}</strong>
-            <span className="offer-recipe-reasons">Im Angebot: {[...new Set(reasons)].join(', ')}</span>
-            <span className="offer-recipe-saving">{missing ? total > 0 ? `≈ ${euro(total)} für bekannte Zutaten · ${missing} ohne Preis` : 'Einkaufspreis noch offen'
-              : coverage < lines.length ? `≈ ${euro(total)} für ${portions} Portionen` : `${euro(total)} für ${portions} Portionen`}</span>
-            <small>{saving > 0 ? fullComparison ? `${euro(saving)} günstiger als ${euro(total + saving)} zum Vergleichspreis` : `${euro(saving)} günstiger für die Angebotspackungen mit belegtem Vergleichspreis` : 'Keine belegbare Ersparnis'}{earliest > today ? ` · Einkauf teilweise ab ${earliest}` : ''}</small>
+            {(recipe.recipe_photo || recipe.recipe_image_url) && <img className="offer-recipe-photo" src={recipe.recipe_photo || recipe.recipe_image_url || undefined} alt="" loading="lazy" />}<strong>{recipe.title}</strong>
+            <span className="offer-recipe-reasons">On offer: {[...new Set(reasons)].join(', ')}</span>
+            <span className="offer-recipe-saving">{missing ? total > 0 ? `≈ ${euro(total)} for known ingredients · ${missing} without verified prices` : 'Cost unknown'
+              : coverage < lines.length ? `≈ ${euro(total)} für ${portions} Servings` : `${euro(total)} für ${portions} Servings`}</span>
+            <small>{saving > 0 ? fullComparison ? `${euro(saving)} saved compared with ${euro(total + saving)} regular prices` : `${euro(saving)} saved on packs with verified regular prices` : 'No verified savings'}{earliest > today ? ` · Some offers start ${earliest}` : ''}</small>
           </summary>
           <ul>{lines.map(({ need, plan, cents }, index) => <li key={index}><strong>{need.name}</strong>{plan.packs.length
-            ? plan.packs.map(pack => <div key={pack.offerId}>{packLabel(pack, today)}{pack.regular && pack.regular > pack.price ? ` · vorher ${euro(pack.regular)} je Packung` : ''}</div>)
-            : <div>{cents === null ? 'Menge oder Preis unklar' : `${euro(cents)} Richtpreis`}</div>}</li>)}</ul>
-          {unpricedOffers.length > 0 && <p>Weitere passende Angebote können erst eingerechnet werden, wenn Menge und Packung zusammenpassen.</p>}
-          {steps.length > 0 && <details><summary>Zubereitung</summary><ol>{steps.map((step, index) => <li key={index}>{step}</li>)}</ol></details>}
-          <fieldset><legend>Haben wir schon</legend>{ingredients.map((ingredient, index) => {
+            ? plan.packs.map(pack => <div key={pack.offerId}>{packLabel(pack, today)}{pack.regular && pack.regular > pack.price ? ` · regular ${euro(pack.regular)} per pack` : ''}</div>)
+            : <div>{cents === null ? 'Quantity or price unknown' : `${euro(cents)} estimate`}</div>}</li>)}</ul>
+          {unpricedOffers.length > 0 && <p>Other offers need matching quantities before they can be included.</p>}
+          {steps.length > 0 && <details><summary>Instructions</summary><ol>{steps.map((step, index) => <li key={index}>{step}</li>)}</ol></details>}
+          <fieldset><legend>Already at home</legend>{ingredients.map((ingredient, index) => {
             const id = `${recipe.id}:${index}`;
             return <label key={id}><input type="checkbox" checked={!!atHome[id]} onChange={event => setAtHome({ ...atHome, [id]: event.target.checked })} /> {ingredient.text} {ingredient.name}</label>;
           })}</fieldset>
-          <small>{coverage} von {lines.length} Zutaten mit Angebotspreis{saving > 0 && comparable < offersUsed.length ? ` · Vergleichspreis für ${comparable} von ${offersUsed.length} Angeboten` : ''}</small>
+          <small>{coverage} of {lines.length} ingredients have offer prices{saving > 0 && comparable < offersUsed.length ? ` · regular price available for ${comparable} of ${offersUsed.length} offers` : ''}</small>
           <div className="offer-recipe-actions">
-            <button type="button" className="primary" disabled={!shopping.household || shopping.busy} onClick={() => addRecipe(needs)}>Auf die Einkaufsliste</button>
-            <select aria-label={`Wochentag für ${recipe.title}`} value={selected} onChange={event => setMealDates({ ...mealDates, [recipe.id]: event.target.value })}>
-              <option value="">Wochentag auswählen</option>{dates.map(day => <option disabled={day.date < earliest} value={day.date} key={day.date}>{day.label}</option>)}
+            <button type="button" className="primary" disabled={!shopping.household || shopping.busy} onClick={() => addRecipe(needs)}>Add to shopping list</button>
+            <select aria-label={`Day for ${recipe.title}`} value={selected} onChange={event => setMealDates({ ...mealDates, [recipe.id]: event.target.value })}>
+              <option value="">Choose a day</option>{dates.map(day => <option disabled={day.date < earliest} value={day.date} key={day.date}>{day.label}</option>)}
             </select>
-            <button type="button" className="text-action" disabled={!shopping.household || meals.busy || !selected || selected < earliest || planned[recipe.id] === selected} onClick={() => void planRecipe(recipe, selected)}>Im Wochenplan speichern</button>
-            {planned[recipe.id] && <small role="status">Eingeplant für {dates.find(day => day.date === planned[recipe.id])?.label}</small>}
+            <button type="button" className="text-action" disabled={!shopping.household || meals.busy || !selected || selected < earliest || planned[recipe.id] === selected} onClick={() => void planRecipe(recipe, selected)}>Plan dinner</button>
+            {planned[recipe.id] && <small role="status">Planned for {dates.find(day => day.date === planned[recipe.id])?.label}</small>}
           </div>
-          <label><input type="checkbox" checked={!!chosen[recipe.id]} onChange={event => setChosen({ ...chosen, [recipe.id]: event.target.checked })} /> Für gemeinsamen Einkauf auswählen</label>
+          <label><input type="checkbox" checked={!!chosen[recipe.id]} onChange={event => setChosen({ ...chosen, [recipe.id]: event.target.checked })} /> Select for shared shopping</label>
         </details>;
       })}
-      {selectedNeeds.length > 0 && <button type="button" className="primary" disabled={!shopping.household} onClick={() => preview(entries(selectedNeeds))}>Ausgewählte Rezepte gemeinsam prüfen</button>}
+      {recommendations.length > 2 && <button type="button" className="offer-more" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show less' : 'View all recipes'}</button>}
+      {selectedNeeds.length > 0 && <button type="button" className="primary" disabled={!shopping.household} onClick={() => preview(entries(selectedNeeds))}>Review selected recipes</button>}
     </>}
   </section>;
 }

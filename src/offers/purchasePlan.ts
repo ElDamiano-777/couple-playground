@@ -171,4 +171,5 @@ export function purchaseLine(need: Need, offers: Offer[], today: string) {
 }
 
 export const packLabel = (pack: Pack, today: string) =>
-  `${pack.count} × ${[pack.quantity, storeNames[pack.store], euro(pack.price)].filter(Boolean).join(' · ')} · ${pack.to < today ? 'Preis abgelaufen' : pack.from > today ? `Einkauf ab ${pack.from}` : `bis ${pack.to}`}`;
+  pack.to < today ? `${pack.count} × ${[pack.quantity, storeNames[pack.store]].filter(Boolean).join(' · ')} · Offer expired`
+    : `${pack.count} × ${[pack.quantity, storeNames[pack.store], euro(pack.price)].filter(Boolean).join(' · ')} · ${pack.from > today ? `Available from ${pack.from}` : `Until ${pack.to}`}`;
