@@ -200,7 +200,7 @@ export const packLabel = (pack: Pack, today: string) =>
 
 /** Pantry staples do not make a recipe relevant on their own. */
 export function isMainIngredient(name: string) {
-  return !/^(?:[\p{L}-]*butter|[\p{L}-]*öl|[\p{L} -]* oil|oil|(?:rote |red )?zwiebel(?:n)?|onion|onions|shallot|shallots|knoblauch|garlic|salt|salz|pepper|pfeffer|spice|spices|gewürz(?:e)?|zucker|sugar|water|wasser|flour|mehl)$/iu.test(name.trim());
+  return !/^(?:[\p{L}-]*butter|[\p{L}-]*öl|[\p{L} -]* oil|oil|(?:rote |red )?zwiebel(?:n)?|(?:red |white |yellow )?onions?|shallot|shallots|knoblauch|garlic|salt|salz|pepper|pfeffer|spice|spices|gewürz(?:e)?|zucker|sugar|water|wasser|flour|mehl)$/iu.test(name.trim());
 }
 type MatchLine = { need: Need; plan: PurchasePlan; saving: number; matchingOffer?: Offer };
 export function recipeMatchTier(lines: MatchLine[]): 'Best deals' | 'Good deals' | 'More ideas' | null {

@@ -35,6 +35,7 @@ test('product identity is exact and restricted products are excluded', () => {
 test('ranking rejects butter and onions alone and distinguishes main ingredient matches', () => {
   const line = (name:string, matched:boolean, pack:boolean) => ({need:{name,amount:null,text:''},plan:{need:null,packs:pack ? [{} as never] : [],group:''},saving:0,matchingOffer:matched ? {id:name} as Offer : undefined});
   expect(recipeMatchTier([line('butter',true,true),line('onions',true,true),line('mushrooms',false,false)])).toBeNull();
+  expect(recipeMatchTier([line('butter',true,true),line('red onion',true,true)])).toBeNull();
   expect(recipeMatchTier([line('mushrooms',true,false)])).toBe('More ideas');
   expect(recipeMatchTier([line('mushrooms',true,true)])).toBe('Good deals');
   expect(recipeMatchTier([line('mushrooms',true,true),line('onions',true,true)])).toBe('Best deals');
