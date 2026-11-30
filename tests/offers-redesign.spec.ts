@@ -16,7 +16,7 @@ test('mobile catalog combines filters and hides expired offers', async ({ page, 
   const image = (w: number, h: number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="orange"/></svg>`)}`;
   await context.route(`${api}/rest/v1/offers?**`, route => route.fulfill({ json: [
     ...[["Tall bottle", 60, 200], ["Wide box", 220, 80], ["Carton", 110, 160], ["Bag", 140, 190]].map(([title, w, h], index) => ({ ...base, id: `shape-${index}`, store: 'kaufland', title, photo: image(Number(w), Number(h)), price_cents: 200, valid_from: '2026-11-26', valid_to: '2026-11-28' })),
-    { ...base, id: 'now', store: 'kaufland', title: 'Gouda', price_cents: 200, valid_from: '2026-11-26', valid_to: '2026-11-28' },
+    { ...base, id: 'now', store: 'kaufland', title: 'Gouda', photo: image(60, 200), price_cents: 200, valid_from: '2026-11-26', valid_to: '2026-11-28' },
     { ...base, id: 'soon', store: 'aldi_sued', title: 'Mozzarella', price_cents: 150, valid_from: '2026-11-28', valid_to: '2026-12-04' },
     { ...base, id: 'old', store: 'kaufland', title: 'Expired secret', price_cents: 99, valid_from: '2026-11-20', valid_to: '2026-11-26' },
   ] }));
@@ -50,12 +50,19 @@ test('mobile catalog combines filters and hides expired offers', async ({ page, 
     for (const name of ['Tall bottle', 'Wide box', 'Carton', 'Bag']) {
       const img = page.getByRole('img', { name });
       await expect(img).toBeVisible();
-      expect(await img.evaluate(element => getComputedStyle(element).objectFit)).toBe('contain');
+      const dimensions = await img.evaluate(element => { const image = element.getBoundingClientRect(); const parent = element.parentElement!.getBoundingClientRect(); return { fit: getComputedStyle(element).objectFit, image: {left: image.left, right: image.right, top: image.top, bottom: image.bottom}, parent: {left: parent.left, right: parent.right, top: parent.top, bottom: parent.bottom} }; });
+      expect(dimensions.fit).toBe('contain');
+      expect(dimensions.image.left).toBeGreaterThanOrEqual(dimensions.parent.left);
+      expect(dimensions.image.right).toBeLessThanOrEqual(dimensions.parent.right);
+      expect(dimensions.image.top).toBeGreaterThanOrEqual(dimensions.parent.top);
+      expect(dimensions.image.bottom).toBeLessThanOrEqual(dimensions.parent.bottom);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
+  const favoriteImage = page.locator('.offer-favorite-list img').first();
+  expect(await favoriteImage.evaluate(element => element.getBoundingClientRect().height <= element.parentElement!.getBoundingClientRect().height)).toBe(true);
   await page.getByRole('button', { name: 'List view', exact: true }).click();
-  expect(await page.getByRole('img', { name: 'Tall bottle' }).evaluate(element => getComputedStyle(element).objectFit)).toBe('contain');
+  expect(await page.getByRole('img', { name: 'Tall bottle' }).evaluate(element => getComputedStyle(element).objectFit === 'contain' && element.getBoundingClientRect().height <= element.parentElement!.getBoundingClientRect().height)).toBe(true);
   await page.getByRole('button', { name: 'View details for Tall bottle' }).click();
   await expect(page.getByRole('dialog', { name: 'Offer details' })).toContainText('Tall bottle');
   await page.getByRole('dialog', { name: 'Offer details' }).getByRole('button', { name: 'Close' }).click();
