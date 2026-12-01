@@ -1,3 +1,5 @@
+import { recognizeIngredient } from './ingredientRecognition';
+
 /* Shared, local illustrations. Unknown custom products use the neutral fallback. */
 const productGroups: Record<string, string[]> = {
   salt: ['salt', 'salz'], blackPepper: ['black pepper', 'peppercorns', 'schwarzer pfeffer', 'pfeffer'], spinach: ['spinach', 'spinat'], lemon: ['lemon', 'lemons', 'zitrone', 'zitronen'], noodles: ['noodles', 'ramen noodles', 'udon noodles'], mushroom: ['mushroom', 'mushrooms', 'champignon', 'champignons'], broccoli: ['broccoli', 'brokkoli'],
@@ -46,10 +48,27 @@ export function petFoodIllustrationName(name: string, typeOrNotes: string | null
   return name;
 }
 
-export function ProductIllustration({ name, id }: { name: string; id?: string }) {
-  const kind = productIllustrationKind(name, id);
+export function ProductIllustration({ name, id, ingredient = false }: { name: string; id?: string; ingredient?: boolean }) {
+  const product = productIllustrationKind(name, id);
+  const recognized = recognizeIngredient(name);
+  const kind = ingredient ? recognized.visual : recognized.identity && (product === 'unknown' || recognized.match !== 'related') ? recognized.visual : product;
   let shape;
   switch (kind) {
+    case 'gnocchi': shape = <><g fill="#e8cda2" stroke="#c8a77c"><ellipse cx="10" cy="11" rx="5" ry="4"/><ellipse cx="21" cy="10" rx="5" ry="4"/><ellipse cx="16" cy="21" rx="5" ry="4"/></g><path d="M7 10h6m-5 2h5m5-3h6m-6 2h6m-10 9h6m-6 2h6" stroke="#bf9c73"/></>; break;
+    case 'ingredient': shape = <><circle cx="16" cy="16" r="11" fill="#d5c6cb"/><circle cx="16" cy="16" r="8" fill="#f3e8dc"/><path d="M11 18c1-3 3-4 5-2 2-3 5-1 5 2-2 3-8 4-10 0Z" fill="#a6c29d"/><path d="M13 13c1-2 3-3 5-2" fill="none" stroke="#d5ac8e" strokeWidth="2"/></>; break;
+    case 'garlic': shape = <><path d="M15 5c1 3-2 4-5 5-5 3-5 11 0 15 3 3 10 3 13 0 5-4 5-12 0-15-3-1-5-3-5-5Z" fill="#eee3d1"/><path d="M16 8c-3 5-4 12 0 18m0-18c3 5 4 12 0 18" fill="none" stroke="#d5bdad"/></>; break;
+    case 'ginger': shape = <><path d="M6 22c-2-3 1-7 5-6l1-5c1-4 5-3 6 0l1 3 5-3c4-1 5 3 2 5l-4 3 2 3c1 4-3 5-6 2l-3-2-4 3c-3 2-6 0-5-3Z" fill="#d5ad7f"/><path d="m10 19 3 1m5-4 3 1" stroke="#b58560" strokeWidth="1.5"/></>; break;
+    case 'lime': shape = <><ellipse cx="16" cy="17" rx="11" ry="8" transform="rotate(-25 16 17)" fill="#a9c981"/><path d="M10 15c2-3 5-5 8-5" fill="none" stroke="#e1efc2" strokeWidth="2"/></>; break;
+    case 'shrimp': shape = <><path d="M24 7C12 3 4 10 6 19c1 6 9 9 14 5l-3-4c-4 2-7 0-7-3 0-4 5-6 10-4Z" fill="#e9a895"/><path d="m20 7 6-2-2 6 4 2-6 2M8 13l4 2m-5 4 4 1m2 3 2-4" fill="none" stroke="#bd7f73" strokeWidth="1.4"/></>; break;
+    case 'seafood': shape = <><path d="M5 22c1-9 5-14 11-14s10 5 11 14c-7 4-15 4-22 0Z" fill="#c7b5ca"/><path d="M16 10v12M10 12l3 10m9-10-3 10" stroke="#eee1dc" strokeWidth="1.5"/></>; break;
+    case 'stock': shape = <><path d="M6 12h20l-2 14H8Z" fill="#cfb791"/><path d="M6 12h20M10 9h12" stroke="#f3e4c8" strokeWidth="2"/><path d="M12 19h8" stroke="#a38968" strokeWidth="2"/></>; break;
+    case 'herb': shape = <><path d="M16 27V9m0 12c-8 0-9-5-9-7 5 0 8 2 9 7Zm0-4c1-5 4-7 9-7 0 4-2 7-9 7Z" fill="#90b993" stroke="#719977" strokeWidth="1.5"/></>; break;
+    case 'spice': shape = <><path d="M10 8h12l2 19H8Z" fill="#d7bca9"/><path d="M10 5h12v4H10Z" fill="#b58e80"/><path d="M10 16h12v7H10Z" fill="#e6b28a"/><circle cx="16" cy="19" r="2" fill="#b57b63"/></>; break;
+    case 'sauce': case 'tomatoSauce': shape = <><path d="M10 8h12l2 19H8Z" fill={kind === 'tomatoSauce' ? '#d68f80' : '#cda77f'}/><path d="M10 5h12v4H10Z" fill="#bca89c"/><path d="M10 15h12v7H10Z" fill="#f4e3d3"/><circle cx="16" cy="18.5" r="3" fill={kind === 'tomatoSauce' ? '#d68f80' : '#b5c597'}/></>; break;
+    case 'coconutMilk': case 'coconut': shape = <><path d="M7 17c0 6 4 10 9 10s9-4 9-10Z" fill="#a98572"/><ellipse cx="16" cy="17" rx="9" ry="4" fill="#eee5d7"/><ellipse cx="16" cy="17" rx="6" ry="2" fill="#fff9ee"/></>; break;
+    case 'greenBeans': shape = <><path d="M6 21C9 10 17 6 26 9M6 25c7-8 13-9 20-7" fill="none" stroke="#87b589" strokeWidth="4" strokeLinecap="round"/></>; break;
+    case 'grain': case 'seeds': case 'sugar': case 'baking': shape = <><path d="M9 6h14l2 21H7Z" fill={kind === 'sugar' ? '#e5ddd6' : kind === 'baking' ? '#d9b7c0' : '#d8be90'}/><path d="M9 7h14M10 15h12v8H10Z" fill="#f7eee3"/><circle cx="16" cy="19" r="2" fill="#b99a72"/></>; break;
+    case 'tofu': shape = <><path d="m4 10 13-6 11 5-13 6z" fill="#f2e5cf"/><path d="m4 10 11 5v12L4 22z" fill="#d6c6ab"/><path d="m15 15 13-6v12l-13 6z" fill="#e9d8bd"/></>; break;
     case 'salt': shape = <><path d="M11 5h10v4H11z" fill="#b6c0c2"/><path d="M10 9h12l2 18H8z" fill="#e9e9df"/><circle cx="13" cy="7" r=".8" fill="#555"/><circle cx="19" cy="7" r=".8" fill="#555"/></>; break;
     case 'blackPepper': shape = <><path d="M12 5h8l1 5-2 3 3 14H10l3-14-2-3z" fill="#805c4d"/><circle cx="16" cy="4" r="2" fill="#bb9b83"/><path d="M11 22h10" stroke="#ba9681" strokeWidth="2"/></>; break;
     case 'spinach': shape = <><path d="M16 27C8 23 5 17 7 11 9 5 14 4 17 8c3-4 8-2 9 3 2 7-3 13-10 16Z" fill="#79a77e"/><path d="M16 26V9m0 12-5-5m5 3 5-6" fill="none" stroke="#c5dfb6" strokeWidth="1.5"/></>; break;

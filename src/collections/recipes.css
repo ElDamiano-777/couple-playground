@@ -111,3 +111,5 @@
 :root[data-theme="dark"] .recipe-ingredient-name,:root[data-theme="dark"] .recipe-ingredient input:checked ~ .recipe-ingredient-name{color:#f7f5fa}
 :root[data-theme="dark"] .recipe-offer{color:#9cd4b4}
 :root[data-theme="dark"] .recipe-quantity,:root[data-theme="dark"] .recipe-details-section p{color:#bdb7c8}
+
+.recipe-ingredient-art{position:relative}.recipe-ingredient-art img{position:absolute;inset:0;background:#fff}

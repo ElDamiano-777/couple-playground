@@ -39,7 +39,7 @@ function offerDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(date);
 }
 function OfferArt({offer, name}: {offer?: Offer; name: string}) {
-  return <span className="discovery-ingredient-art"><ProductIllustration name={name}/>{offer?.photo && <img src={offer.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = 'none'; }}/>}</span>;
+  return <span className="discovery-ingredient-art"><ProductIllustration name={name} ingredient/>{offer?.photo && <img src={offer.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = 'none'; }}/>}</span>;
 }
 function RecipeArt({recipe, large = false}: {recipe: DiscoveryRecipe; large?: boolean}) {
   return <div className={`discovery-art${large ? ' discovery-art-large' : ''}`}>
