@@ -49,9 +49,8 @@ function OfferArt({offer, name}: {offer?: Offer; name: string}) {
   return <span className="discovery-ingredient-art"><IngredientArt name={name}/>{offer?.photo && <img src={offer.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = 'none'; }}/>}</span>;
 }
 function RecipeArt({recipe, large = false}: {recipe: DiscoveryRecipe; large?: boolean}) {
-  const ingredients = (recipe.mainIngredients ?? []).slice(0, 3);
-  return <div className={`discovery-art${large ? ' discovery-art-large' : ''}`} role="img" aria-label={`Ingredient illustration for ${recipe.title}`}>
-    <div className="discovery-plate">{ingredients.map((name, index) => <span key={index}><IngredientArt name={name}/></span>)}</div>
+  return <div className={`discovery-art${large ? ' discovery-art-large' : ''}`}>
+    <img className="discovery-dish-photo" src={recipe.photo} alt={`AI-generated image of ${recipe.title}`} loading={large ? 'eager' : 'lazy'} decoding="async" />
   </div>;
 }
 export default function DiscoverRecipes({ offers, shopping, meals, recipes, save, preview }: {

@@ -1,6 +1,6 @@
 /** Original draft recipes for review. Quantities describe two servings. */
 export type CatalogIngredient = { name: string; quantity: string; aliases: string[]; main?: boolean };
-export type CatalogRecipe = { id: string; title: string; prepMinutes: number; cookMinutes: number; ingredients: CatalogIngredient[]; steps: string[]; image: null; review: 'draft' };
+export type CatalogRecipe = { id: string; title: string; prepMinutes: number; cookMinutes: number; ingredients: CatalogIngredient[]; steps: string[]; image: string; review: 'draft' };
 const i = (name: string, quantity: string, de: string, main = false): CatalogIngredient => ({ name, quantity, aliases: [name, de], main });
 const potato = () => i('Potatoes', '500 g', 'Kartoffeln', true);
 const chicken = () => i('Chicken breast', '300 g', 'Hähnchenbrust', true);
@@ -67,4 +67,4 @@ const rows: Omit<CatalogRecipe, 'image' | 'review'>[] = [
  {id:'salmon-courgette-pasta',title:'Salmon and courgette pasta',prepMinutes:15,cookMinutes:20,ingredients:[i('Salmon','300 g','Lachs',true),i('Courgette','300 g','Zucchini',true),pasta(),i('Lemon','1 pieces','Zitrone'),oil(),...seasoning()],steps:['Cook pasta according to its package instructions. Slice courgette and cook in oil until tender.','Cook salmon separately until it reaches 63°C. Flake into the pasta with courgette and lemon juice; season before serving.']},
  {id:'mushroom-pepper-rice',title:'Smoky mushroom and pepper rice',prepMinutes:10,cookMinutes:25,ingredients:[mushrooms(),i('Bell pepper','2 pieces','Paprika',true),rice(),i('Smoked paprika','1 tsp','geräuchertes Paprikapulver'),oil(),...seasoning()],steps:['Cook rice according to its package instructions. Slice mushrooms and peppers.','Cook mushrooms and peppers in oil until tender; stir in smoked paprika, season and serve with rice.']},
 ];
-export const togetherRecipes: CatalogRecipe[] = rows.map(row => ({ ...row, image: null, review: 'draft' }));
+export const togetherRecipes: CatalogRecipe[] = rows.map(row => ({ ...row, image: `${import.meta.env?.BASE_URL ?? '/couple-playground/'}recipe-images/${row.id}.webp`, review: 'draft' }));

@@ -11,7 +11,7 @@ export const togetherProvider: RecipeProvider = {
   async detail(id) {
     const recipe = togetherRecipes.find(item => item.id === id);
     if (!recipe) return null;
-    return { id: recipe.id, title: recipe.title, photo: '', source: `https://eldamiano-777.github.io/couple-playground/#recipe-${recipe.id}`, providerUrl: '', ingredients: recipe.ingredients.map(item => `${item.quantity} ${item.name}`).join('\n'), instructions: recipe.steps.map((step, index) => `${index + 1}. ${step}`).join('\n'), category: 'Dinner', mainIngredients: recipe.ingredients.filter(item => item.main).map(item => item.name), aliases: Object.fromEntries(recipe.ingredients.map(item => [item.name.toLowerCase(), item.aliases])), servings: 2, prepMinutes: recipe.prepMinutes, cookMinutes: recipe.cookMinutes, review: recipe.review };
+    return { id: recipe.id, title: recipe.title, photo: recipe.image, source: `https://eldamiano-777.github.io/couple-playground/#recipe-${recipe.id}`, providerUrl: '', ingredients: recipe.ingredients.map(item => `${item.quantity} ${item.name}`).join('\n'), instructions: recipe.steps.map((step, index) => `${index + 1}. ${step}`).join('\n'), category: 'Dinner', mainIngredients: recipe.ingredients.filter(item => item.main).map(item => item.name), aliases: Object.fromEntries(recipe.ingredients.map(item => [item.name.toLowerCase(), item.aliases])), servings: 2, prepMinutes: recipe.prepMinutes, cookMinutes: recipe.cookMinutes, review: recipe.review };
   },
 };
 export function matchesRecipeIngredient(recipe: DiscoveryRecipe, need: Need, offer: Offer) {

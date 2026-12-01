@@ -3,6 +3,7 @@ import { togetherRecipes } from '../src/offers/togetherRecipes';
 import { discoverRecipes, togetherProvider } from '../src/offers/recipeProvider';
 import { recipeNeeds } from '../src/offers/purchasePlan';
 import type { Offer } from '../src/offers/useOffers';
+import { readFileSync, statSync } from 'node:fs';
 test('draft catalog has 52 structured two-person dinners', () => {
  expect(togetherRecipes).toHaveLength(52);
  expect(new Set(togetherRecipes.map(r=>r.id)).size).toBe(52);
@@ -13,6 +14,16 @@ test('draft catalog has 52 structured two-person dinners', () => {
   const needs=recipeNeeds({recipe_ingredients:recipe.ingredients.map(i=>`${i.quantity} ${i.name}`).join('\n'),recipe_servings:'2'},2);
   expect(needs.length,recipe.title).toBe(recipe.ingredients.length);
   expect(needs.every(n=>n.amount!==null),recipe.title).toBeTruthy();
+ }
+});
+test('every recipe has its own optimized local WebP image', () => {
+ expect(new Set(togetherRecipes.map(recipe => recipe.image)).size).toBe(togetherRecipes.length);
+ for (const recipe of togetherRecipes) {
+  const file = `public/recipe-images/${recipe.id}.webp`;
+  const bytes = readFileSync(file);
+  expect(bytes.toString('ascii', 0, 4), recipe.title).toBe('RIFF');
+  expect(bytes.toString('ascii', 8, 12), recipe.title).toBe('WEBP');
+  expect(statSync(file).size, recipe.title).toBeLessThan(250_000);
  }
 });
 test('uses active main-ingredient offers without personal recipes',async()=>{
