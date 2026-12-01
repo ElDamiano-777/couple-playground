@@ -93,7 +93,8 @@ export function offerPack(offer: Offer, count = 1): Pack {
 
 const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a;
 const ingredients = [
-  ['hähnchenbrust', 'hähnchenbrustfilet', 'hähnchenbrustfilet teilstücke xxl', 'chicken breast', 'chicken breasts', 'chicken breast fillets'],
+  ['hähnchenbrust', 'hähnchenbrustfilet', 'hähnchenbrustfilet teilstücke xxl', 'hähnchen brustfilet teilstücke', 'chicken breast', 'chicken breasts', 'chicken breast fillets'],
+  ['naturjoghurt', 'plain yogurt', 'plain yoghurt'],
   ['hähnchenschenkel', 'hähnchenkeulen', 'chicken thighs', 'chicken legs'],
   ['kartoffel', 'kartoffeln', 'speisekartoffeln', 'potato', 'potatoes'],
   ['paprika', 'bell pepper', 'bell peppers'],
@@ -128,7 +129,7 @@ function ingredientKey(value: string) {
 export function offerMatchesIngredient(need: Need, offer: Offer) {
   const risky = /alkohol|alcohol|spirituos|likör|liqueur|champagne|sherry|whisk(?:e)?y|vodka|wodka|(?:^|[\s-])rum(?:$|[\s-])/i;
   if (isRestrictedOffer(offer.title, offer.brand) || isRestrictedOffer(need.name) || risky.test(`${offer.title} ${offer.brand} ${need.name}`)) return false;
-  const name = offerProductName(offer.title.replace(/^(?:dtsch|marokk|span|ital|niederl)\.\s+/i, ''));
+  const name = offerProductName(offer.title.replace(/^(?:dtsch|marokk|span|ital|niederl)\.\s+/i, '').replace(/\b\d+(?:[.,]\d+)?\s*%\s*fett\s*$/i, ''));
   const brand = offerProductName(offer.brand);
   const withoutBrand = brand && name.startsWith(brand + ' ') ? name.slice(brand.length + 1) : name;
   return ingredientKey(need.name) === ingredientKey(withoutBrand);

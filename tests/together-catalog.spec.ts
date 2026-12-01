@@ -4,9 +4,9 @@ import { discoverRecipes, togetherProvider } from '../src/offers/recipeProvider'
 import { recipeNeeds } from '../src/offers/purchasePlan';
 import type { Offer } from '../src/offers/useOffers';
 import { readFileSync, statSync } from 'node:fs';
-test('draft catalog has 52 structured two-person dinners', () => {
- expect(togetherRecipes).toHaveLength(52);
- expect(new Set(togetherRecipes.map(r=>r.id)).size).toBe(52);
+test('draft catalog has 64 structured two-person dinners', () => {
+ expect(togetherRecipes).toHaveLength(64);
+ expect(new Set(togetherRecipes.map(r=>r.id)).size).toBe(64);
  for (const recipe of togetherRecipes) {
   expect(recipe.ingredients.some(i=>i.main)).toBeTruthy(); expect(recipe.steps.length).toBeGreaterThan(1);
   expect(recipe.prepMinutes).toBeGreaterThan(0); expect(recipe.cookMinutes).toBeGreaterThan(0);

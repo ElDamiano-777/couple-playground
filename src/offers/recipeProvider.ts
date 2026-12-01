@@ -24,19 +24,21 @@ export async function discoverRecipes(offers: Offer[], today: string, provider: 
   const terms = (provider.terms ?? candidates).filter(name => isMainIngredient(name) && active.some(o => offerMatchesIngredient({name,amount:null,text:''},o)));
   const ids = [...new Set((await Promise.all(terms.map(term => provider.search(term, signal)))).flat())];
   // Provider results are checked against active offers before display.
-  const results: {recipe: DiscoveryRecipe; matched: Offer[]; saving: number; mainMatches: number}[] = [];
+  const results: {recipe: DiscoveryRecipe; matched: Offer[]; alternatives: Offer[]; saving: number; mainMatches: number; discountedMainMatches: number}[] = [];
   for (const id of ids) {
     const recipe = await provider.detail(id, signal);
     if (!recipe || isRestrictedOffer(recipe.ingredients) || /\b(?:wine|beer|rum|vodka|whisky|sherry|brandy|alcohol|wein|bier|likör)\b/i.test(recipe.ingredients) || /^(?:side|starter|breakfast|dessert|miscellaneous|sauce|dip)$/i.test(recipe.category)) continue;
     const needs = recipeNeeds({recipe_ingredients:recipe.ingredients, recipe_servings:null}, 2);
     const matches = (need: Need, offer: Offer) => matchesRecipeIngredient(recipe, need, offer);
-    const matched = needs.flatMap(need => { const offer = active.find(o => matches(need,o)); return offer ? [offer] : []; });
+    const matched = needs.flatMap(need => { const options = active.filter(o => matches(need,o)); const offer = options.find(o => o.regular_price_cents !== null && o.regular_price_cents > o.price_cents) ?? options[0]; return offer ? [offer] : []; });
+    const alternatives = [...new Map(needs.flatMap(need => active.filter(offer => matches(need, offer))).map(offer => [offer.id, offer])).values()];
     const isMain = (name: string) => recipe.mainIngredients ? recipe.mainIngredients.some(value => value.toLowerCase() === name.toLowerCase()) : isMainIngredient(name);
     if (!needs.some(need => isMain(need.name) && matched.some(o => matches(need,o)))) continue;
     const unique = [...new Map(matched.map(o => [o.id,o])).values()];
     const saving = unique.reduce((sum,o) => sum + (o.regular_price_cents && o.regular_price_cents > o.price_cents ? o.regular_price_cents-o.price_cents : 0), 0);
     const mainMatches = needs.filter(need => isMain(need.name) && unique.some(offer => matches(need, offer))).length;
-    results.push({recipe,matched:unique,saving,mainMatches});
+    const discountedMainMatches = needs.filter(need => isMain(need.name) && alternatives.some(offer => matches(need, offer) && offer.regular_price_cents !== null && offer.regular_price_cents > offer.price_cents)).length;
+    results.push({recipe,matched:unique,alternatives,saving,mainMatches,discountedMainMatches});
   }
-  return results.sort((a,b) => b.mainMatches-a.mainMatches || b.matched.length-a.matched.length || b.saving-a.saving);
+  return results.sort((a,b) => b.discountedMainMatches-a.discountedMainMatches || b.mainMatches-a.mainMatches || b.matched.length-a.matched.length || b.saving-a.saving);
 }

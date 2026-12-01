@@ -13,3 +13,26 @@ test('discovery excludes restricted ingredients and non-main offer matches',asyn
  expect(await discoverRecipes([offer],'2026-11-30',provider,new AbortController().signal)).toHaveLength(0);
  expect(await discoverRecipes([{...offer,title:'Butter'}],'2026-11-30',provider,new AbortController().signal)).toHaveLength(0);
 });
+test('matches all six stores without treating expired or restricted offers as alternatives',async()=>{
+ const stores=['kaufland','aldi_sued','lidl','rewe','edeka','netto'] as const;
+ const rows=stores.map((store,index)=>({...offer,id:`store-${index}`,store}));
+ const provider:RecipeProvider = {search:async()=>['one'],detail:async()=>recipe};
+ const [result]=await discoverRecipes([...rows,{...offer,id:'expired',valid_to:'2026-11-29'},{...offer,id:'restricted',title:'Kartoffel Likör'}],'2026-11-30',provider,new AbortController().signal);
+ expect(result.alternatives.map(row=>row.store).sort()).toEqual([...stores].sort());
+ expect(result.matched).toHaveLength(1);
+ expect(result.alternatives.some(row=>row.id==='expired'||row.id==='restricted')).toBeFalsy();
+});
+test('matches plain yogurt and ALDI chicken without matching flavored or breaded products', async()=>{
+ const {offerMatchesIngredient}=await import('../src/offers/purchasePlan');
+ const need=(name:string)=>({name,amount:null,text:''});
+ expect(offerMatchesIngredient(need('chicken breast'),{...offer,title:'Hähnchen-Brustfilet Teilstücke 1,5 kg'})).toBeTruthy();
+ expect(offerMatchesIngredient(need('chicken breast'),{...offer,title:'Hähnchen-Brustfilet Teilstücke paniert 1,5 kg'})).toBeFalsy();
+ expect(offerMatchesIngredient(need('Plain yogurt'),{...offer,title:'Naturjoghurt 500 g, 3,5 % Fett'})).toBeTruthy();
+ expect(offerMatchesIngredient(need('Plain yogurt'),{...offer,title:'Naturjoghurt Erdbeere 500 g, 3,5 % Fett'})).toBeFalsy();
+});
+test('discounted main ingredients rank above savings on supporting ingredients',async()=>{
+ const provider:RecipeProvider={terms:['potatoes','chicken breast'],search:async()=>['potato-dinner','chicken-dinner'],detail:async id=>({...recipe,id,ingredients:id==='chicken-dinner'?'200 g Chicken breast\n20 g Butter':'200 g Potatoes\n20 g Butter',mainIngredients:id==='chicken-dinner'?['Chicken breast']:['Potatoes']})};
+ const rows=[{...offer,regular_price_cents:null},{...offer,id:'chicken',title:'Hähnchenbrustfilet',price_cents:400,regular_price_cents:450},{...offer,id:'butter',title:'Butter',price_cents:100,regular_price_cents:300}];
+ const results=await discoverRecipes(rows,'2026-11-30',provider,new AbortController().signal);
+ expect(results.map(r=>r.recipe.id)).toEqual(['chicken-dinner','potato-dinner']);
+});
