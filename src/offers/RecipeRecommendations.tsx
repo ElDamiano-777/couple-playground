@@ -69,7 +69,7 @@ export default function RecipeRecommendations({ recipes, offers, matches, loadin
     if (saved) setPlanned(previous => ({ ...previous, [recipe.id]: selected }));
   }
   return <section className="offer-recipes" aria-labelledby="offer-recipes-title">
-    <h2 className="offer-heading" id="offer-recipes-title">Cook & save this week</h2>
+    <h2 className="offer-heading" id="offer-recipes-title">From your recipes</h2>
     {meals.error && <p role="alert">{meals.error}</p>}
     {loading ? <p>Loading recipes…</p> : !recommendations.length ? <p className="home-empty">No matching recipe offers right now.</p> : <>
       <label>Servings <input type="number" min="1" max="24" value={portions} onChange={event => setPortions(Math.min(24, Math.max(1, Math.floor(Number(event.target.value) || 1))))} /></label>

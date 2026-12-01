@@ -6,6 +6,8 @@ import { offerThumbnail } from './offerThumbnail';
 import type { MealPlanState } from '../meals/useMealPlan';
 import PurchasePreview from './PurchasePreview';
 import RecipeRecommendations from './RecipeRecommendations';
+import DiscoverRecipes from './DiscoverRecipes';
+import type { FolderEntriesState } from '../collections/useFolderEntries';
 import { hasPriceCondition, offerPack, parseAmount, productKey } from './purchasePlan';
 import type { PurchaseChange, SharedShoppingState } from '../shared/useSharedShopping';
 import { euro, storeNames, type StoreId } from '../../supabase/functions/_shared/offerMatching';
@@ -158,7 +160,7 @@ const categoryIcons: Record<string, string> = {
 const discount = (offer: Offer) => offer.regular_price_cents && offer.regular_price_cents > offer.price_cents && !hasPriceCondition(offer)
   ? (offer.regular_price_cents - offer.price_cents) / offer.regular_price_cents : null;
 
-export default function Offers({ offers, shopping, recipes, recipesLoading, meals, onBack, backLabel }: { offers: OffersState; shopping: SharedShoppingState; recipes: FolderEntry[]; recipesLoading: boolean; meals: MealPlanState; onBack: () => void; backLabel: string }) {
+export default function Offers({ offers, shopping, collections, recipes, recipesLoading, meals, onBack, backLabel }: { offers: OffersState; shopping: SharedShoppingState; collections: FolderEntriesState; recipes: FolderEntry[]; recipesLoading: boolean; meals: MealPlanState; onBack: () => void; backLabel: string }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [purchase, setPurchase] = useState<PurchaseChange[] | null>(null);
   const [showFavorites, setShowFavorites] = useState(false);
@@ -221,6 +223,7 @@ export default function Offers({ offers, shopping, recipes, recipesLoading, meal
       {list.length ? <div className={layout === 'grid' ? 'offer-product-grid' : 'offer-product-list'}>{list.slice(0, shown).map(offer => renderCard(offer))}</div> : <p className="home-empty">No offers match these filters.</p>}
       {list.length > shown && <button type="button" className="offer-more" onClick={() => setShown(value => value + pageSize)}>Show more ({list.length - shown})</button>}
     </section>
+    <DiscoverRecipes offers={offers.offers} shopping={shopping} meals={meals} recipes={recipes} save={collections.addDiscoveredRecipe} preview={setPurchase} />
     <RecipeRecommendations recipes={recipes} offers={offers.offers} matches={offers.matches} loading={recipesLoading} meals={meals} shopping={shopping} preview={setPurchase} />
     <details className="offer-catalog"><summary>Brochures and import tools</summary>{stores.map(id => <div className="offer-brochure" key={id}><strong>{storeNames[id]}</strong><a href={brochureLinks[id]} target="_blank" rel="noreferrer">Open brochure ↗</a>{shopping.household && <button type="button" onClick={() => setImporting(id)}>Add screenshot</button>}</div>)}</details>
     {purchase && <PurchasePreview entries={purchase} shopping={shopping} close={() => setPurchase(null)} />}

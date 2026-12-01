@@ -173,6 +173,18 @@ export function useFolderEntries({
       setNotice(`Added ${result.data.length} recipes to your shared folder.`);
     });
   }
+  // Explicit user action: save a discovered recipe and return its shared identity.
+  async function addDiscoveredRecipe(draft: Partial<Draft>) {
+    let saved: FolderEntry | null = null;
+    const success = await perform(async () => {
+      const result = await supabase.from(`folder_entries`).insert({ household_id: household, kind: `recipe`, title: (draft.title ?? ``).trim().slice(0, 150), notes: draft.notes ?? ``, recipe_source_url: draft.recipe_source_url || null, recipe_image_url: draft.recipe_image_url || null, recipe_servings: draft.recipe_servings || null, preparation_minutes: draft.preparation_minutes ? Number(draft.preparation_minutes) : null, recipe_ingredients: draft.recipe_ingredients ?? ``, recipe_instructions: draft.recipe_instructions ?? `` }).select().single();
+      if (result.error || !result.data) throw result.error ?? new Error(`No saved entry`);
+      if (!isCurrent()) return;
+      saved = result.data as FolderEntry;
+      setEntries(previous => [...previous, result.data as FolderEntry]);
+    });
+    return success ? saved : null;
+  }
   function saveEdit() {
     if (!edit) return;
     if (!valid(edit)) { setError(validationMessage); return; }
@@ -216,7 +228,7 @@ export function useFolderEntries({
     cancelEdit: () => {
       if (window.confirm(`Discard unfinished changes to this entry?`)) setEdits((previous) => ({ ...previous, [kind]: null }));
     },
-    add, addRecipes, saveEdit, remove,
+    add, addRecipes, addDiscoveredRecipe, saveEdit, remove,
   };
 }
 export type FolderEntriesState = ReturnType<typeof useFolderEntries>;

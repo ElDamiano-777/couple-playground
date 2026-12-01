@@ -225,3 +225,25 @@
 .offer-subcategories button { flex:none; min-height:40px; padding:6px 12px; border:1px solid #d8cce3; border-radius:999px; background:transparent; color:inherit; }
 .offer-subcategories button[aria-pressed=true] { background:#e8d7f1; border-color:#a174bc; }
 :root[data-theme=dark] .offer-subcategories button[aria-pressed=true] { background:#514064; color:#fff; }
+
+/* Compact, readable recipe drafts; scoped to discovery only. */
+.discover-recipes { display:grid; gap:10px; }
+.discover-recipes > p { margin:0; color:var(--n-muted, #756b7d); font-size:13px; }
+.discover-recipes > .text-action { justify-self:start; min-height:42px; padding:8px 14px; border:1px solid #b08bda; border-radius:12px; }
+.discover-recipes .offer-recipe { padding:14px; }
+.discover-recipes .offer-recipe summary { cursor:pointer; }
+.discover-recipes .offer-recipe summary strong { font-size:16px; line-height:1.3; }
+.discover-recipes .offer-recipe summary span, .discover-recipes .offer-recipe summary small { font-size:12px; line-height:1.45; font-weight:400; }
+.discover-recipes .offer-recipe > p, .discover-recipes .offer-recipe li { line-height:1.5; }
+.discover-recipes .offer-recipe > p { font-size:13px; }
+.discover-recipes .offer-recipe ul { display:grid; gap:9px; list-style:none; padding:0; }
+.discover-recipes .offer-recipe li { display:flex; flex-wrap:wrap; gap:4px 7px; align-items:center; }
+.discover-recipes .offer-recipe li label { flex-basis:100%; font-size:12px; }
+.discover-recipes .offer-recipe li small { font-size:12px; }
+.discover-recipes .offer-recipe input[type=number], .discover-recipes .offer-recipe input[type=date] { min-height:40px; padding:7px; border-radius:9px; border:1px solid #b9a4c9; background:var(--n-high, #fff); color:inherit; }
+.discover-recipes .offer-recipe input[type=number] { width:68px; }
+.discover-recipes .offer-recipe-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+.discover-recipes .offer-recipe-actions button { min-height:42px; padding:8px 12px; border-radius:10px; border:1px solid #a48abf; background:#eee4f7; color:#4c3066; font-weight:600; }
+:root[data-theme="dark"] .discover-recipes .offer-recipe-actions button { background:#382947; color:#f5ebff; border-color:#80659c; }
+.discover-recipes .offer-recipe-actions button:disabled { opacity:.5; }
+.discover-recipes .offer-recipe-actions label { display:grid; gap:4px; font-size:12px; }

@@ -139,12 +139,12 @@ function packageAmount(text: string) {
   return parseAmount(quantity);
 }
 
-export function cheapestPacks(need: Need, offers: Offer[]): Pack[] {
+export function cheapestPacks(need: Need, offers: Offer[], aliases: string[] = []): Pack[] {
   if (!need.amount) return [];
   const { value, unit } = need.amount;
   const choices = offers.flatMap(offer => {
     const amount = packageAmount(offer.quantity_text);
-    return amount?.unit === unit && offerMatchesIngredient(need, offer) &&
+    return amount?.unit === unit && (offerMatchesIngredient(need, offer) || aliases.some(name => offerMatchesIngredient({ ...need, name }, offer))) &&
       !hasPriceCondition(offer) && offer.price_cents > 0
       ? [{ offer, size: Math.round(amount.value * 1000) }] : [];
   }).filter(choice => choice.size > 0);
@@ -177,8 +177,8 @@ export function cheapestPacks(need: Need, offers: Offer[]): Pack[] {
 
 export const packTotal = (packs: Pack[]) => packs.reduce((sum, pack) => sum + pack.count * pack.price, 0);
 
-export function purchaseLine(need: Need, offers: Offer[], today: string) {
-  const packs = cheapestPacks(need, offers.filter(offer => offer.valid_to >= today));
+export function purchaseLine(need: Need, offers: Offer[], today: string, aliases: string[] = []) {
+  const packs = cheapestPacks(need, offers.filter(offer => offer.valid_to >= today), aliases);
   const packSizes = packs.map(pack => ({ pack, amount: packageAmount(pack.quantity) }));
   const totalQuantity = packSizes.reduce((sum, entry) => sum + (entry.amount && need.amount && entry.amount.unit === need.amount.unit ? entry.amount.value * entry.pack.count : 0), 0);
   const usedCents = need.amount && totalQuantity > 0 && packSizes.every(entry => entry.amount?.unit === need.amount?.unit)
