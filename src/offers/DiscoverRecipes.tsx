@@ -5,6 +5,9 @@ import type { MealPlanState } from '../meals/useMealPlan';
 import { localDate, monday } from '../meals/useMealPlan';
 import type { PurchaseChange, SharedShoppingState } from '../shared/useSharedShopping';
 import { ProductIllustration } from '../shared/ProductIllustration';
+import { absoluteRecipeImage, catalogRecipeFor, recipeImage } from '../collections/catalogIdentity';
+import { servingCount } from '../pricing/recipeCost';
+import { recipeSourceUrl } from '../collections/recipeImport';
 import { euro, storeNames } from '../../supabase/functions/_shared/offerMatching';
 import { discoverRecipes, togetherProvider, matchesRecipeIngredient, type DiscoveryRecipe } from './recipeProvider';
 import { hasPriceCondition, purchaseLine, recipeNeeds } from './purchasePlan';
@@ -52,7 +55,7 @@ function OfferArt({offer, name}: {offer?: Offer; name: string}) {
 }
 function RecipeArt({recipe, large = false}: {recipe: DiscoveryRecipe; large?: boolean}) {
   return <div className={`discovery-art${large ? ' discovery-art-large' : ''}`}>
-    <img className="discovery-dish-photo" src={recipe.photo} alt={`AI-generated image of ${recipe.title}`} loading={large ? 'eager' : 'lazy'} decoding="async" />
+    {recipe.photo ? <img className="discovery-dish-photo" src={recipe.photo} alt={`Photo of ${recipe.title}`} loading={large ? 'eager' : 'lazy'} decoding="async" /> : <span>No photo available</span>}
   </div>;
 }
 export default function DiscoverRecipes({ offers, shopping, meals, recipes, save, preview }: {
@@ -61,7 +64,7 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
 }) {
   const [results,setResults] = useState<Result[] | null>(null);
   const [loading,setLoading] = useState(false); const [error,setError] = useState('');
-  const [opened,setOpened] = useState<string | null>(null); const [home,setHome] = useState<Record<string,boolean>>({});
+  const [opened,setOpened] = useState<string | null>(null); const [selected,setSelected] = useState<Record<number,boolean>>({}); const [showSaved,setShowSaved] = useState(false);
   const [completedSteps,setCompletedSteps] = useState<Record<string,boolean>>({});
   const [servings,setServings] = useState(2); const [expanded,setExpanded] = useState(false);
   const [photoOpen,setPhotoOpen] = useState(false);
@@ -82,7 +85,7 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [offers, today]);
-  useEffect(() => { if (opened && results && !results.some(result => result.recipe.id === opened)) setOpened(null); }, [opened, results]);
+  useEffect(() => { if (opened && !opened.startsWith('saved:') && results && !results.some(result => result.recipe.id === opened)) setOpened(null); }, [opened, results]);
   useEffect(() => { if (!opened) setPhotoOpen(false); }, [opened]);
   useEffect(() => {
     if (!opened) return;
@@ -98,9 +101,9 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
     finally { if (!controller.signal.aborted) setLoading(false); }
   }
   async function saveRecipe(recipe: DiscoveryRecipe) {
-    const existing = recipes.find(row => row.recipe_source_url === recipe.source);
+    const existing = recipes.find(row => `saved:${row.id}` === recipe.id || (!!recipe.source && row.recipe_source_url === recipe.source));
     if (existing) return existing;
-    return save({title:recipe.title, notes:'Together original recipe · Beta; not cooking-tested.', recipe_source_url:recipe.source, recipe_servings:String(recipe.servings ?? 2), preparation_minutes:String((recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0)), recipe_ingredients:recipe.ingredients, recipe_instructions:recipe.instructions});
+    return save({title:recipe.title, notes:`Together original recipe · Beta; not cooking-tested. Estimated prep ${recipe.prepMinutes} min; cook ${recipe.cookMinutes} min.`, recipe_source_url:recipe.source, recipe_image_url:absoluteRecipeImage(recipe.photo), recipe_servings:recipe.servings ? String(recipe.servings) : '', preparation_minutes:String((recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0)), recipe_ingredients:recipe.ingredients, recipe_instructions:recipe.instructions});
   }
   async function saveAction(recipe: DiscoveryRecipe, plan: boolean) {
     if (busy || (plan && !day)) return;
@@ -109,28 +112,43 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
       const saved = await saveRecipe(recipe);
       if (!saved) { setError('Could not save this recipe. Please try again.'); return; }
       if (plan) { const date = new Date(`${day}T12:00:00`); const ok = await meals.addRecipeDinner(saved.id, monday(date), (date.getDay()+6)%7); if (!ok) { setError('Recipe saved, but dinner could not be planned.'); return; } }
-      setNotice(plan ? 'Recipe saved and dinner planned.' : 'Recipe saved to your shared collection.');
+      setNotice(plan ? (recipe.id.startsWith('saved:') ? 'Dinner planned.' : 'Recipe saved and dinner planned.') : 'Recipe saved to your shared collection.');
     } finally { setBusy(false); }
   }
   function review(recipe: DiscoveryRecipe) {
-    const needs = recipeNeeds({recipe_ingredients:recipe.ingredients,recipe_servings:String(recipe.servings ?? 2)}, servings).filter((_,index)=>!home[`${recipe.id}:${index}`]);
+    const needs = recipeNeeds({recipe_ingredients:recipe.ingredients,recipe_servings:recipe.servings ? String(recipe.servings) : null}, servings).filter((_,index)=>selected[index]);
+    if (!shopping.household) { setError('Sign in to add ingredients to your shared shopping list.'); return; }
     setOpened(null);
-    preview(needs.map(need => ({name:need.name,notes:need.text,plan:purchaseLine(pricedNeed(need),activeOffers,today,recipe.aliases?.[need.name.toLowerCase()]).plan})));
+    preview(needs.map(need => ({name:need.name,notes:need.text,selectedByUser:true,plan:purchaseLine(pricedNeed(need),activeOffers,today,recipe.aliases?.[need.name.toLowerCase()]).plan})));
   }
-  const current = results?.find(result => result.recipe.id === opened);
+  const savedResults: Result[] = recipes.map(entry => {
+    const catalog = catalogRecipeFor(entry);
+    const useCatalogTimes = !!catalog && (entry.preparation_minutes === null || entry.preparation_minutes === undefined || entry.preparation_minutes === catalog.prepMinutes + catalog.cookMinutes);
+    const item: DiscoveryRecipe = { id:`saved:${entry.id}`, title:entry.title, photo:recipeImage(entry), source:entry.recipe_source_url || '', providerUrl:'', ingredients:entry.recipe_ingredients || '', instructions:entry.recipe_instructions || '', category:'Dinner', servings:servingCount(entry.recipe_servings) ?? undefined, prepMinutes:useCatalogTimes ? catalog?.prepMinutes : entry.preparation_minutes ?? undefined, cookMinutes:useCatalogTimes ? catalog?.cookMinutes : undefined, mainIngredients:catalog?.ingredients.filter(i=>i.main).map(i=>i.name), review:catalog?.review, aliases:catalog ? Object.fromEntries(catalog.ingredients.map(i=>[i.name.toLowerCase(),i.aliases])) : undefined };
+    const itemNeeds = recipeNeeds({recipe_ingredients:item.ingredients,recipe_servings:entry.recipe_servings}, 2);
+    const alternatives = [...new Map(itemNeeds.flatMap(need => activeOffers.filter(offer => matchesRecipeIngredient(item,need,offer))).map(offer=>[offer.id,offer])).values()];
+    const matched = [...new Map(itemNeeds.flatMap(need => { const offer=alternatives.find(row=>matchesRecipeIngredient(item,need,row)); return offer ? [[offer.id,offer] as const] : []; })).values()];
+    const saving=matched.reduce((sum,offer)=>sum+(offer.regular_price_cents && offer.regular_price_cents>offer.price_cents ? offer.regular_price_cents-offer.price_cents : 0),0);
+    return {recipe:item,matched,alternatives,saving,mainMatches:0,discountedMainMatches:0};
+  });
+  const current = [...(results ?? []), ...savedResults].find(result => result.recipe.id === opened);
   const recipe = current?.recipe;
-  const needs = recipe ? recipeNeeds({recipe_ingredients:recipe.ingredients,recipe_servings:String(recipe.servings ?? 2)}, servings) : [];
+  const savedEntry = recipe?.id.startsWith('saved:') ? recipes.find(row => `saved:${row.id}` === recipe.id) : undefined;
+  const originalLink = savedEntry?.recipe_source_url ? recipeSourceUrl(savedEntry.recipe_source_url) : null;
+  const needs = recipe ? recipeNeeds({recipe_ingredients:recipe.ingredients,recipe_servings:recipe.servings ? String(recipe.servings) : null}, servings) : [];
   const lines = needs.map((need,index) => {
     const line = purchaseLine(pricedNeed(need),activeOffers,today,recipe?.aliases?.[need.name.toLowerCase()]);
     const matched = current?.matched.find(offer => matchesRecipeIngredient(recipe!,need,offer));
     const otherStores = (current?.alternatives ?? []).filter(offer => matchesRecipeIngredient(recipe!,need,offer) && offer.store !== matched?.store && !line.plan.packs.some(pack => pack.offerId === offer.id));
-    return {need,index,line,matched,otherStores,atHome:!!home[`${recipe?.id}:${index}`]};
+    return {need,index,line,matched,otherStores,chosen:!!selected[index]};
   });
-  const required = lines.filter(line => !line.atHome);
+  const required = lines; const shoppingLines = lines.filter(line => line.chosen);
   const priced = required.filter(line => line.line.cents !== null);
   const total = priced.reduce((sum,line) => sum + (line.line.cents ?? 0),0);
   const used = priced.reduce((sum,line) => sum + (line.line.usedCents ?? 0),0);
   const saving = priced.reduce((sum,line) => sum + line.line.saving,0);
+  const selectedPriced = shoppingLines.filter(line => line.line.cents !== null);
+  const selectedCost = selectedPriced.reduce((sum,line)=>sum+(line.line.cents ?? 0),0);
   const steps = recipe?.instructions.split('\n').filter(Boolean) ?? [];
   const completed = steps.filter((_,index)=>completedSteps[`${recipe?.id}:${index}`]).length;
   const filtered = (results ?? []).filter(result => matchesFilter(result.recipe,filter)).sort((a,b) => {
@@ -147,26 +165,29 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
     <div className="discovery-filters" aria-label="Recipe filters">{filters.map(item=><button type="button" key={item} aria-pressed={filter===item} onClick={()=>{setFilter(item);setExpanded(false);setRefreshVersion(0);}}>{item}</button>)}</div>
     <label className="discovery-sort">Sort <select value={sort} onChange={event=>{setSort(event.target.value);setRefreshVersion(0);}}><option value="recommended">Recommended</option><option value="savings">Best savings</option><option value="offers">Most ingredients on offer</option><option value="quickest">Quickest dinners</option></select></label>
     {!!results?.length && !filtered.length && <p className="home-empty">No matching recipes in this category right now.</p>}
-    <div className="discovery-grid">{visible.map(({recipe: item,matched,alternatives,saving: discount}) => <button type="button" className="discovery-card" key={item.id} onClick={event => { opener.current = event.currentTarget; setServings(2); setDay(''); setNotice(''); setError(''); setOpened(item.id); }}>
+    <div className="discovery-grid">{visible.map(({recipe: item,matched,alternatives,saving: discount}) => <button type="button" className="discovery-card" key={item.id} onClick={event => { opener.current = event.currentTarget; setServings(2); setDay(''); setNotice(''); setError(''); setSelected({}); setOpened(item.id); }}>
       <RecipeArt recipe={item}/><span className="discovery-card-copy"><strong>{item.title}</strong><small>◷ {(item.prepMinutes ?? 0)+(item.cookMinutes ?? 0)} min · {matched.length} on offer</small><span className="discovery-stores">{[...new Set(alternatives.map(o=>storeNames[o.store]))].join(' · ')}</span>{discount > 0 && <span className="discovery-saving" aria-label={`Save up to ${euro(discount)} on one of each matched offer pack`}>Save up to {euro(discount)}</span>}</span>
     </button>)}</div>
     {filtered.length > 4 && <button className="discovery-show-more" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : `Show more (${filtered.length - 4})`}</button>}
+    <section className="offer-recipes" aria-labelledby="saved-recipes-title"><h2 className="offer-heading" id="saved-recipes-title">From your recipes</h2>{!savedResults.length ? <p className="home-empty">No saved recipes yet.</p> : <><div className="discovery-grid">{(showSaved ? savedResults : savedResults.slice(0,4)).map(({recipe:item,alternatives,saving:discount})=><button type="button" className="discovery-card" key={item.id} onClick={event=>{opener.current=event.currentTarget;setServings(item.servings ?? 2);setDay('');setNotice('');setError('');setSelected({});setOpened(item.id);}}><RecipeArt recipe={item}/><span className="discovery-card-copy"><strong>{item.title}</strong>{item.prepMinutes && <small>{item.cookMinutes ? item.prepMinutes+item.cookMinutes : item.prepMinutes} min</small>}<span className="discovery-stores">{[...new Set(alternatives.map(o=>storeNames[o.store]))].join(' · ')}</span>{discount>0 && <span className="discovery-saving">Save up to {euro(discount)}</span>}</span></button>)}</div>{savedResults.length>4 && <button className="discovery-show-more" type="button" onClick={()=>setShowSaved(!showSaved)}>{showSaved ? 'Show less' : 'Show all recipes'}</button>}</>}</section>
     {recipe && current && createPortal(<div className="discovery-overlay"><section className="discovery-dialog" role="dialog" aria-modal="true" aria-label={recipe.title}>
-      <div className="discovery-dialog-header"><span>Recipe · Beta</span><button ref={closeRef} type="button" onClick={() => setOpened(null)} aria-label="Close recipe">×</button></div>
-      <div className="discovery-dialog-body"><button ref={photoButton} type="button" className="discovery-photo-open" aria-label={`View ${recipe.title} image fullscreen`} onClick={()=>setPhotoOpen(true)}><RecipeArt recipe={recipe} large/></button><h2>{recipe.title}</h2><p className="discovery-meta">◷ Prep {recipe.prepMinutes} min · Cook {recipe.cookMinutes} min (estimated)</p>
-      <div className="discovery-portions"><strong>Servings</strong><div><button type="button" aria-label="Decrease servings" disabled={servings<=1} onClick={()=>setServings(servings-1)}>−</button><output aria-label="Servings">{servings}</output><button type="button" aria-label="Increase servings" disabled={servings>=24} onClick={()=>setServings(servings+1)}>+</button></div></div>
-      <div className="discovery-cost"><div className="discovery-cost-heading"><strong>Offer cost overview</strong><span>{required.length-priced.length > 0 ? `${required.length-priced.length} unknown` : 'Prices complete'}</span></div><div className="discovery-cost-values">{priced.length > 0 && <span><small>{priced.length === required.length ? 'Package cost' : 'Known packages'}</small><b>{euro(total)}</b></span>}{priced.length > 0 && priced.every(item=>item.line.usedCents !== null) && <span><small>Estimated used{priced.length < required.length ? ' · partial' : ''}</small><b>{euro(used)}</b></span>}{saving>0 && <span><small>Verified savings</small><b className="discovery-saving">{euro(saving)}</b></span>}</div><small>{priced.length} of {required.length} required ingredients priced</small><details className="discovery-cost-info"><summary>How costs are calculated</summary><p>Unknown prices are excluded. Cards show savings on one of each matched offer; your savings here use the packs required and exclude items at home. Estimated used costs are based on the proportion of each package used.</p></details></div>
-      <h3>Ingredients</h3><p className="discovery-hint">Already at home? Check the ingredients you have.</p>
-      <div className="discovery-ingredients">{lines.map(({need,index,line,matched,otherStores,atHome})=><label key={index} className={`discovery-ingredient${atHome?' is-home':''}${matched?' is-offer':''}`}>
-        <input type="checkbox" checked={atHome} onChange={event=>setHome({...home,[`${recipe.id}:${index}`]:event.target.checked})} aria-label={`Already at home: ${need.name}`}/>
+      <div className="discovery-dialog-header"><span>{recipe.review ? 'Recipe · Beta' : 'Recipe'}</span><button ref={closeRef} type="button" onClick={() => setOpened(null)} aria-label="Close recipe">×</button></div>
+      <div className="discovery-dialog-body"><button ref={photoButton} type="button" className="discovery-photo-open" disabled={!recipe.photo} aria-label={`View ${recipe.title} image fullscreen`} onClick={()=>setPhotoOpen(true)}><RecipeArt recipe={recipe} large/></button><h2>{recipe.title}</h2><p className="discovery-meta">{recipe.cookMinutes ? `◷ Prep ${recipe.prepMinutes} min · Cook ${recipe.cookMinutes} min (estimated)` : recipe.prepMinutes ? `◷ ${recipe.prepMinutes} min` : 'Cooking time unavailable'}</p>
+      {!recipe.servings && <p className="discovery-hint">Original servings are unknown; ingredient quantities cannot be scaled.</p>}<div className="discovery-portions"><strong>Servings</strong><div><button type="button" aria-label="Decrease servings" disabled={!recipe.servings || servings<=1} onClick={()=>setServings(servings-1)}>−</button><output aria-label="Servings">{recipe.servings ? servings : 'Unknown'}</output><button type="button" aria-label="Increase servings" disabled={!recipe.servings || servings>=24} onClick={()=>setServings(servings+1)}>+</button></div></div>
+      <div className="discovery-cost"><div className="discovery-cost-heading"><strong>Offer cost overview</strong><span>{required.length-priced.length > 0 ? `${required.length-priced.length} unknown` : 'Prices complete'}</span></div><div className="discovery-cost-values">{priced.length > 0 && <span><small>{priced.length === required.length ? 'Package cost' : 'Known packages'}</small><b>{euro(total)}</b></span>}{priced.length > 0 && priced.every(item=>item.line.usedCents !== null) && <span><small>Estimated used{priced.length < required.length ? ' · partial' : ''}</small><b>{euro(used)}</b></span>}{saving>0 && <span><small>Verified savings</small><b className="discovery-saving">{euro(saving)}</b></span>}</div><small>{priced.length} of {required.length} required ingredients priced</small><details className="discovery-cost-info"><summary>How costs are calculated</summary><p>Unknown prices are excluded. Cards show savings on one of each matched offer; your savings here use the packs required and reflect the full recipe. Selected shopping costs include only checked ingredients. Estimated used costs are based on the proportion of each package used.</p></details></div>
+      <h3>Ingredients</h3><p className="discovery-hint">Select the ingredients you want to buy.</p><div className="discovery-select-actions"><button type="button" onClick={()=>setSelected(Object.fromEntries(lines.map(line=>[line.index,true])))}>Select all</button><button type="button" onClick={()=>setSelected({})}>Deselect all</button><span>{shoppingLines.length} selected</span></div>{shoppingLines.length > 0 && <p className="discovery-hint">Selected shopping: {selectedPriced.length === 0 ? `Cost unknown · ${shoppingLines.length} without prices` : selectedPriced.length === shoppingLines.length ? euro(selectedCost) : `${euro(selectedCost)} known · ${shoppingLines.length-selectedPriced.length} unknown`}</p>}
+      <div className="discovery-ingredients">{lines.map(({need,index,line,matched,otherStores,chosen})=><label key={index} className={`discovery-ingredient${chosen?' is-selected':''}${matched?' is-offer':''}`}>
+        <input type="checkbox" checked={chosen} onChange={event=>setSelected({...selected,[index]:event.target.checked})} aria-label={`Select ${need.name} to buy`}/>
         <OfferArt offer={matched} name={need.name}/><span className="discovery-ingredient-copy"><span className="discovery-ingredient-heading"><strong>{need.name}</strong>{matched && <span className="discovery-offer-badge">On offer</span>}</span><small>{need.text}</small>
           {matched && line.plan.packs.length > 0 && !line.plan.packs.some(pack => pack.offerId === matched.id) && <span className="discovery-offer-line"><b>{storeNames[matched.store]}</b><b>{euro(matched.price_cents)} / pack</b><small>{matched.title} · until {offerDate(matched.valid_to)}</small></span>}
           {line.plan.packs.length ? line.plan.packs.map(pack=><span className="discovery-offer-line" key={pack.offerId}><b>{storeNames[pack.store]}</b><b>{euro(pack.price)} / pack</b><small>{pack.count} × {pack.quantity} · until {offerDate(pack.to)}</small></span>) : matched ? <span className="discovery-offer-line"><b>{storeNames[matched.store]}</b><b>{euro(matched.price_cents)} / pack</b><small>{matched.title} · until {offerDate(matched.valid_to)}. Required package quantity unknown.</small></span> : <small>No verified price</small>}
           {otherStores.map(offer => <span className="discovery-offer-line" key={offer.id}><b>{storeNames[offer.store]}</b><b>{euro(offer.price_cents)} / pack</b><small>Until {offerDate(offer.valid_to)}</small></span>)}
         </span></label>)}</div>
-      <h3>Cooking steps</h3><p className="discovery-progress" aria-live="polite">{completed} of {steps.length} steps completed</p><progress className="discovery-progress-bar" aria-label="Cooking progress" value={completed} max={steps.length || 1}/><ol className="discovery-steps">{steps.map((step,index)=><li key={index} className={completedSteps[`${recipe.id}:${index}`]?'is-complete':''}><label><input type="checkbox" checked={!!completedSteps[`${recipe.id}:${index}`]} onChange={event=>setCompletedSteps({...completedSteps,[`${recipe.id}:${index}`]:event.target.checked})} aria-label={`Mark step ${index + 1} complete`}/><span className="discovery-step-number">{index + 1}</span><span>{step.replace(/^\d+\.\s*/, '')}</span></label></li>)}</ol><p className="discovery-hint">Beta · Not cooking-tested. Keep raw meat and fish separate from other food; wash hands and utensils after handling.</p>
+      <button type="button" className="discovery-primary discovery-add-selected" disabled={busy || shopping.busy || !shoppingLines.length} onClick={()=>review(recipe)}>Add {shoppingLines.length} {shoppingLines.length === 1 ? 'ingredient' : 'ingredients'} to shopping list</button>
+      <h3>Cooking steps</h3><p className="discovery-progress" aria-live="polite">{completed} of {steps.length} steps completed</p><progress className="discovery-progress-bar" aria-label="Cooking progress" value={completed} max={steps.length || 1}/><ol className="discovery-steps">{steps.map((step,index)=><li key={index} className={completedSteps[`${recipe.id}:${index}`]?'is-complete':''}><label><input type="checkbox" checked={!!completedSteps[`${recipe.id}:${index}`]} onChange={event=>setCompletedSteps({...completedSteps,[`${recipe.id}:${index}`]:event.target.checked})} aria-label={`Mark step ${index + 1} complete`}/><span className="discovery-step-number">{index + 1}</span><span>{step.replace(/^\d+\.\s*/, '')}</span></label></li>)}</ol><p className="discovery-hint">{recipe.review && 'Beta · Not cooking-tested. '}Keep raw meat and fish separate from other food; wash hands and utensils after handling.</p>
+      {savedEntry?.notes && <p className="discovery-hint">{savedEntry.notes}</p>}{savedEntry?.recipe_caption && <details><summary>Original caption</summary><p>{savedEntry.recipe_caption}</p></details>}{originalLink && !catalogRecipeFor(savedEntry!) && <a href={originalLink} target="_blank" rel="noreferrer">Open original recipe ↗</a>}
       {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-      <div className="discovery-actions"><button type="button" className="discovery-primary" disabled={!shopping.household || busy || !required.length} onClick={()=>review(recipe)}>Add ingredients to shopping list</button><button type="button" disabled={!shopping.household || busy} onClick={()=>void saveAction(recipe,false)}>Save recipe</button><label>Dinner date <input type="date" min={localDate(new Date())} value={day} onChange={event=>setDay(event.target.value)} /></label><button type="button" disabled={!shopping.household || busy || !day} onClick={()=>void saveAction(recipe,true)}>Save & plan dinner</button></div>
-      </div></section>{photoOpen && <div className="discovery-photo-viewer" role="dialog" aria-modal="true" aria-label={`${recipe.title} image`}><div className="discovery-photo-viewer-header"><button type="button" autoFocus onClick={()=>{setPhotoOpen(false);photoButton.current?.focus();}}>Close</button></div><div className="discovery-photo-viewer-body"><img src={recipe.photo} alt={`AI-generated image of ${recipe.title}`} /></div></div>}</div>,document.body)}
+      <div className="discovery-actions">{!recipe.id.startsWith('saved:') && <button type="button" disabled={!shopping.household || busy} onClick={()=>void saveAction(recipe,false)}>Save recipe</button>}<label>Dinner date <input type="date" min={localDate(new Date())} value={day} onChange={event=>setDay(event.target.value)} /></label><button type="button" disabled={!shopping.household || busy || !day} onClick={()=>void saveAction(recipe,true)}>{recipe.id.startsWith('saved:') ? 'Plan dinner' : 'Save & plan dinner'}</button></div>
+      </div></section>{photoOpen && <div className="discovery-photo-viewer" role="dialog" aria-modal="true" aria-label={`${recipe.title} image`}><div className="discovery-photo-viewer-header"><button type="button" autoFocus onClick={()=>{setPhotoOpen(false);photoButton.current?.focus();}}>Close</button></div><div className="discovery-photo-viewer-body"><img src={recipe.photo} alt={`Image of ${recipe.title}`} /></div></div>}</div>,document.body)}
   </section>;
 }

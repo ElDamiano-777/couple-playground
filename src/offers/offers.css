@@ -338,3 +338,13 @@
 :root[data-theme="dark"] .discovery-offer-line { color:#b8ebc9; }
 :root[data-theme="dark"] .discovery-progress { color:#bbb3c4; }
 :root[data-theme="dark"] .discovery-step-number { background:#493653; color:#f2e5fc; }
+.discovery-select-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:4px 0 8px; }
+.discovery-select-actions button { min-height:40px; padding:6px 10px; border:1px solid #b89ac8; border-radius:10px; background:transparent; color:inherit; }
+.discovery-select-actions span { margin-left:auto; font-size:12px; }
+.discovery-ingredient.is-selected { box-shadow:inset 3px 0 #9c65ce; }
+.discovery-add-selected { width:100%; min-height:46px; margin-top:12px; padding:9px 12px; border:0; border-radius:11px; background:#8054ab; color:#fff; font-weight:700; }
+.discovery-add-selected:disabled { opacity:.5; }
+.discovery-actions > * { min-width:0; }
+.discovery-actions input[type=date] { min-width:0; max-width:100%; }
+.discovery-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.discovery-actions input[type=date] { min-width:0; width:100%; max-width:100%; }

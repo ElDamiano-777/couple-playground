@@ -19,7 +19,7 @@ export default function PurchasePreview({ entries, shopping, close }: {
     const exact = shopping.items.find(item => !item.bought && item.category === 'Home' && productKey(item.name) === key);
     const related = !exact && entry.favoriteId && shopping.items.find(item => !item.bought && item.category === 'Home' && item.favorite_id === entry.favoriteId);
     const existing = exact || related || null;
-    const selected = choices[index] ?? (!existing && (!!entry.plan.need || entry.plan.packs.length > 0));
+    const selected = choices[index] ?? (!existing && (entry.selectedByUser || !!entry.plan.need || entry.plan.packs.length > 0));
     const target = existing ? productKey(existing.name) : key;
     const invalid = selected && (!name || used.has(target));
     if (selected) used.add(target);

@@ -1,3 +1,4 @@
+import { recipeImage } from './catalogIdentity';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createWorker } from 'tesseract.js';
 import { readPhoto } from '../family/petPhoto';
@@ -99,7 +100,7 @@ function RecipeForm({ draft, setField, busy, online, onSave, onClose, editing, e
 }
 
 function RecipeImage({ recipe }: { recipe: FolderEntry }) {
-  const photo = recipe.recipe_photo || (recipe.recipe_image_url ? publicUrl(recipe.recipe_image_url) : null);
+  const photo = recipeImage(recipe);
   return <span className="recipe-image">{photo ? <img src={photo} referrerPolicy="no-referrer" alt="" /> : <span aria-hidden="true"><Symbol name="recipe" /></span>}</span>;
 }
 

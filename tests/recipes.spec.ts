@@ -239,7 +239,7 @@ test('recipe details separate ingredients, notes and steps and add chosen items 
     await expect(detail.locator('.recipe-steps li').nth(1)).toContainText('Bake until golden.');
     const cooking = detail.locator('.recipe-ingredient').first().getByRole('checkbox');
     await cooking.check(); await expect(cooking).toBeChecked();
-    await detail.getByRole('button', { name: '+ Add ingredients to Shopping' }).click();
+    await detail.getByRole('button', { name: 'Add 1 ingredient to shopping list' }).click();
     const sheet = first.getByRole('dialog', { name: 'Add to Shopping' });
     await expect(sheet.getByRole('checkbox')).toHaveCount(2);
     const modal = await sheet.evaluate(element => {
@@ -262,7 +262,7 @@ test('recipe details separate ingredients, notes and steps and add chosen items 
     expect(modal.close.right).toBeLessThanOrEqual(modal.right);
     expect(modal.subtitle.top).toBeGreaterThan(modal.title.bottom);
     expect(modal.listTop - modal.subtitle.bottom).toBeLessThan(24);
-    await sheet.locator('.recipe-ingredient').filter({ hasText: 'flour' }).getByRole('checkbox').uncheck();
+    await expect(sheet.locator('.recipe-ingredient').filter({ hasText: 'flour' }).getByRole('checkbox')).toBeChecked(); await sheet.locator('.recipe-ingredient').filter({ hasText: 'flour' }).getByRole('checkbox').uncheck(); await sheet.locator('.recipe-ingredient').filter({ hasText: 'butter' }).getByRole('checkbox').check();
     await expect(sheet.locator('.recipe-ingredient').filter({ hasText: 'flour' }).locator('.recipe-ingredient-name')).toHaveCSS('text-decoration-line', 'none');
     const failShopping = '**/rest/v1/shopping_items*';
     await a.route(failShopping, route => route.request().method() === 'POST' ? route.fulfill({ status: 503, json: { message: 'Synthetic failure' } }) : route.fallback());
@@ -284,7 +284,6 @@ test('recipe details separate ingredients, notes and steps and add chosen items 
     expect(geometry.bottom).toBeLessThanOrEqual(geometry.navTop);
     await mainNavigation(second).getByRole('button', { name: 'Home', exact: true }).click();
     await second.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await second.getByText('Manage shopping here').click();
     const row = second.locator('.us-shopping-item').filter({ hasText: 'butter' });
     await expect(row).toContainText('Home');
     await expect(row).toContainText('2 tbsp');

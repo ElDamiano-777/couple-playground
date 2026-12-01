@@ -23,6 +23,7 @@ export type PurchaseChange = {
   name: string;
   notes: string;
   favoriteId?: string;
+  selectedByUser?: boolean;
   plan: PurchasePlan;
   existingId?: string;
   existingNotes?: string;

@@ -5,7 +5,6 @@ import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
 import { offerThumbnail } from './offerThumbnail';
 import type { MealPlanState } from '../meals/useMealPlan';
 import PurchasePreview from './PurchasePreview';
-import RecipeRecommendations from './RecipeRecommendations';
 import DiscoverRecipes from './DiscoverRecipes';
 import type { FolderEntriesState } from '../collections/useFolderEntries';
 import { hasPriceCondition, offerPack, parseAmount, productKey } from './purchasePlan';
@@ -224,7 +223,6 @@ export default function Offers({ offers, shopping, collections, recipes, recipes
       {list.length > shown && <button type="button" className="offer-more" onClick={() => setShown(value => value + pageSize)}>Show more ({list.length - shown})</button>}
     </section>
     <DiscoverRecipes offers={offers.offers} shopping={shopping} meals={meals} recipes={recipes} save={collections.addDiscoveredRecipe} preview={setPurchase} />
-    <RecipeRecommendations recipes={recipes} offers={offers.offers} matches={offers.matches} loading={recipesLoading} meals={meals} shopping={shopping} preview={setPurchase} />
     <details className="offer-catalog"><summary>Brochures and import tools</summary>{stores.map(id => <div className="offer-brochure" key={id}><strong>{storeNames[id]}</strong><a href={brochureLinks[id]} target="_blank" rel="noreferrer">Open brochure ↗</a>{shopping.household && <button type="button" onClick={() => setImporting(id)}>Add screenshot</button>}</div>)}</details>
     {purchase && <PurchasePreview entries={purchase} shopping={shopping} close={() => setPurchase(null)} />}
     {importing && <ScreenshotImport store={importing} offers={offers} onClose={() => setImporting(null)} />}
