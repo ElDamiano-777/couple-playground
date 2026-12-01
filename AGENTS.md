@@ -19,6 +19,7 @@
 
 ## Prüfen und veröffentlichen
 
+- Die Nutzerin prüft Änderungen ausschließlich auf ihrem iPhone in der bestehenden Together-App. Unfertige Funktionen bei Bedarf nur mit wirksamer Zugriffsbeschränkung für private Tests bereitstellen; keine separaten Review-Dateien oder Entwicklungsumgebungen voraussetzen. Sicherheit und Datenschutz haben Vorrang. Nach bestätigter Veröffentlichung den bestehenden App-Link nennen; bei Blockaden die Ursache und einfachste Lösung erklären.
 - Vor einer Testaufforderung App-Start und geänderten Kernablauf per Smoke-Test prüfen. Nur direkt betroffene Abläufe testen; passende grüne Ergebnisse nicht doppelt prüfen. Weitere Tests bei konkreten Fehlern statt auf Vorrat.
 - Jeder Featureauftrag umfasst automatisch Umsetzung, Smoke-Tests, Commit, direkten Push nach main und Veröffentlichung über den vorhandenen Deploy. Alle Schritte ohne erneute Bestätigung selbstständig im Hintergrund abschließen. Für gewöhnliche Wünsche keinen zusätzlichen Branch oder PR anlegen; kein Force-Push.
 - Während Prüfung oder Veröffentlichung läuft, den Auftrag aktiv halten: mit den verfügbaren Tools warten, Status prüfen und gewöhnliche Fehler selbst beheben. Nicht mit „wird noch geprüft“ als Abschlussantwort enden und die Nutzerin nicht zum Nachfragen auffordern. Zwischenstände sind Fortschrittsmeldungen; die Abschlussantwort folgt erst mit dem bestätigten Ergebnis oder einem konkret nicht selbst lösbaren Blocker. Keine unbelegten späteren Benachrichtigungen versprechen.
