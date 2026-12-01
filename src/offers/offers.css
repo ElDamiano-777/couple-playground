@@ -247,3 +247,46 @@
 :root[data-theme="dark"] .discover-recipes .offer-recipe-actions button { background:#382947; color:#f5ebff; border-color:#80659c; }
 .discover-recipes .offer-recipe-actions button:disabled { opacity:.5; }
 .discover-recipes .offer-recipe-actions label { display:grid; gap:4px; font-size:12px; }
+
+/* Cook & Save discovery */
+.discover-recipes .discovery-heading { display:flex; align-items:start; justify-content:space-between; gap:8px; }
+.discovery-heading h2 { margin:0; } .discovery-heading h2 small { font:600 10px sans-serif; color:#b79acf; vertical-align:middle; }
+.discovery-heading p { margin:4px 0 0; color:var(--n-muted,#756b7d); font-size:12px; }
+.discovery-refresh,.discovery-show-more { border:1px solid #a68abf; border-radius:11px; background:transparent; color:inherit; min-height:40px; padding:7px 10px; white-space:nowrap; font-size:12px; }
+.discovery-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.discovery-card { min-width:0; padding:0; overflow:hidden; text-align:left; color:inherit; background:#f6eff6; border:1px solid #dfd3e2; border-radius:15px; }
+.discovery-card-copy { display:grid; gap:5px; padding:9px 10px 11px; }
+.discovery-card-copy strong { font-size:14px; line-height:1.25; } .discovery-card-copy small,.discovery-stores { font-size:11px; line-height:1.35; color:#6f6475; }
+.discovery-saving { font-size:11px; color:#317451; font-weight:700; line-height:1.35; }
+.discovery-art { height:108px; display:grid; place-items:center; background:linear-gradient(135deg,#d9b39a,#a78376); overflow:hidden; }
+.discovery-plate { width:92px; height:92px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:#f4e3cc; border:6px solid #faf0e2; box-shadow:0 6px 12px #50372c38; }
+.discovery-plate span { width:37px; height:37px; display:block; margin:0 -4px; } .discovery-plate svg { width:100%; height:100%; }
+.discovery-art-large { height:170px; border-radius:15px; } .discovery-art-large .discovery-plate { width:142px; height:142px; border-width:9px; } .discovery-art-large .discovery-plate span { width:55px; height:55px; }
+.discovery-show-more { justify-self:center; padding-inline:18px; }
+.discovery-overlay { position:fixed; inset:0; z-index:2000; display:flex; align-items:end; justify-content:center; background:#090810cc; overscroll-behavior:contain; }
+.discovery-dialog { display:flex; flex-direction:column; width:min(100%,560px); max-height:calc(100dvh - env(safe-area-inset-top,0px) - 8px); background:#fffaf6; color:#29222f; border-radius:20px 20px 0 0; overflow:hidden; box-shadow:0 -12px 40px #0005; }
+.discovery-dialog-header { flex:none; display:flex; align-items:center; justify-content:space-between; padding:10px 16px; border-bottom:1px solid #e8dce8; color:#76588a; font-size:12px; font-weight:700; }
+.discovery-dialog-header button { min-width:44px; min-height:44px; border:0; border-radius:50%; background:transparent; color:inherit; font-size:28px; }
+.discovery-dialog-body { overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:12px 16px calc(18px + env(safe-area-inset-bottom,0px)); }
+.discovery-dialog-body h2 { margin:12px 0 4px; font-size:23px; line-height:1.2; } .discovery-dialog-body h3 { margin:18px 0 7px; font-size:16px; }
+.discovery-meta,.discovery-hint { color:#746a7a; font-size:12px; line-height:1.45; }
+.discovery-portions { display:flex; align-items:center; justify-content:space-between; margin:12px 0; } .discovery-portions div { display:flex; align-items:center; gap:12px; }
+.discovery-portions button { width:40px; height:40px; border:1px solid #d5c6e0; border-radius:12px; background:#f5edf9; color:#593879; font-size:21px; }
+.discovery-cost { display:grid; gap:4px; border-radius:13px; background:#e9f4ed; padding:11px 12px; font-size:13px; } .discovery-cost small { color:#5f7266; line-height:1.35; }
+.discovery-ingredients { display:grid; gap:7px; } .discovery-ingredient { display:flex; align-items:center; gap:9px; padding:8px; border-radius:12px; background:#f5eff4; }
+.discovery-ingredient input { width:20px; height:20px; flex:none; accent-color:#9c65ce; } .discovery-ingredient.is-home { opacity:.65; }
+.discovery-ingredient-art { flex:none; width:40px; height:40px; display:grid; place-items:center; border-radius:10px; background:#eadddf; } .discovery-ingredient-art svg { width:34px; height:34px; }
+.discovery-ingredient-copy { min-width:0; display:grid; gap:2px; font-size:13px; } .discovery-ingredient-copy small { color:#756a79; font-size:11px; line-height:1.4; }
+.discovery-steps { padding-left:22px; display:grid; gap:10px; font-size:14px; line-height:1.55; }
+.discovery-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; } .discovery-actions button,.discovery-actions input { min-height:44px; padding:8px; border-radius:11px; border:1px solid #cbb5d7; background:#f2e8f7; color:#4c3066; font-weight:600; }
+.discovery-actions button:disabled { opacity:.5; } .discovery-actions .discovery-primary { grid-column:1 / -1; color:#fff; background:#8054ab; border-color:#8054ab; }
+.discovery-actions label { display:grid; gap:3px; font-size:12px; min-width:0; } .discovery-actions input { width:100%; box-sizing:border-box; font-size:14px; }
+:root[data-theme="dark"] .discovery-card { background:#24222b; border-color:#3a3442; }
+:root[data-theme="dark"] :is(.discovery-card-copy small,.discovery-stores,.discovery-meta,.discovery-hint,.discovery-ingredient-copy small) { color:#bbb3c4; }
+:root[data-theme="dark"] .discovery-saving { color:#9bdab5; }
+:root[data-theme="dark"] .discovery-dialog { background:#1b1921; color:#f7f4fa; }
+:root[data-theme="dark"] .discovery-dialog-header { border-color:#3b3440; color:#d5b5ee; }
+:root[data-theme="dark"] .discovery-portions button,:root[data-theme="dark"] .discovery-actions :is(button,input) { background:#34283f; border-color:#665072; color:#f4e8fb; }
+:root[data-theme="dark"] .discovery-actions .discovery-primary { background:#8656b2; color:white; }
+:root[data-theme="dark"] .discovery-cost { background:#23382e; } :root[data-theme="dark"] .discovery-cost small { color:#b1cbb8; }
+:root[data-theme="dark"] .discovery-ingredient { background:#2b2731; } :root[data-theme="dark"] .discovery-ingredient-art { background:#403842; }

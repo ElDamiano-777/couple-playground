@@ -1,4 +1,4 @@
-import { hasPriceCondition, isMainIngredient, offerMatchesIngredient, recipeNeeds } from './purchasePlan';
+import { hasPriceCondition, isMainIngredient, offerMatchesIngredient, recipeNeeds, type Need } from './purchasePlan';
 import { isRestrictedOffer } from '../../supabase/functions/_shared/foodOffers';
 import type { Offer } from './useOffers';
 import { togetherRecipes } from './togetherRecipes';
@@ -14,6 +14,9 @@ export const togetherProvider: RecipeProvider = {
     return { id: recipe.id, title: recipe.title, photo: '', source: `https://eldamiano-777.github.io/couple-playground/#recipe-${recipe.id}`, providerUrl: '', ingredients: recipe.ingredients.map(item => `${item.quantity} ${item.name}`).join('\n'), instructions: recipe.steps.map((step, index) => `${index + 1}. ${step}`).join('\n'), category: 'Dinner', mainIngredients: recipe.ingredients.filter(item => item.main).map(item => item.name), aliases: Object.fromEntries(recipe.ingredients.map(item => [item.name.toLowerCase(), item.aliases])), servings: 2, prepMinutes: recipe.prepMinutes, cookMinutes: recipe.cookMinutes, review: recipe.review };
   },
 };
+export function matchesRecipeIngredient(recipe: DiscoveryRecipe, need: Need, offer: Offer) {
+  return offerMatchesIngredient(need, offer) || (recipe.aliases?.[need.name.toLowerCase()] ?? []).some(name => offerMatchesIngredient({ ...need, name }, offer));
+}
 // Only explicit equivalences: no partial matching or inferred prices.
 const candidates = ['chicken breast', 'potatoes', 'beef mince', 'salmon', 'mushrooms', 'tomatoes', 'carrots', 'pasta', 'rice'];
 export async function discoverRecipes(offers: Offer[], today: string, provider: RecipeProvider, signal: AbortSignal) {
@@ -26,7 +29,7 @@ export async function discoverRecipes(offers: Offer[], today: string, provider: 
     const recipe = await provider.detail(id, signal);
     if (!recipe || isRestrictedOffer(recipe.ingredients) || /\b(?:wine|beer|rum|vodka|whisky|sherry|brandy|alcohol|wein|bier|likör)\b/i.test(recipe.ingredients) || /^(?:side|starter|breakfast|dessert|miscellaneous|sauce|dip)$/i.test(recipe.category)) continue;
     const needs = recipeNeeds({recipe_ingredients:recipe.ingredients, recipe_servings:null}, 2);
-    const matches = (need: typeof needs[number], offer: Offer) => offerMatchesIngredient(need, offer) || (recipe.aliases?.[need.name.toLowerCase()] ?? []).some(name => offerMatchesIngredient({ ...need, name }, offer));
+    const matches = (need: Need, offer: Offer) => matchesRecipeIngredient(recipe, need, offer);
     const matched = needs.flatMap(need => { const offer = active.find(o => matches(need,o)); return offer ? [offer] : []; });
     const isMain = (name: string) => recipe.mainIngredients ? recipe.mainIngredients.some(value => value.toLowerCase() === name.toLowerCase()) : isMainIngredient(name);
     if (!needs.some(need => isMain(need.name) && matched.some(o => matches(need,o)))) continue;
