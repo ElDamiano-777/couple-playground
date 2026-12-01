@@ -48,7 +48,7 @@ export function amountLabel(amount: Amount) {
     const fractions: [number, string][] = [[1/4, '¼'], [1/3, '⅓'], [1/2, '½'], [2/3, '⅔'], [3/4, '¾']];
     const fraction = fractions.find(([value]) => Math.abs(remainder - value) < 0.02);
     const value = fraction ? `${whole || ''}${fraction[1]}` : Number(amount.value.toFixed(2)).toLocaleString('en-GB');
-    return `${value} pieces`;
+    return `${value} ${Math.abs(amount.value - 1) < 0.001 ? 'piece' : 'pieces'}`;
   }
   const rounded = amount.value >= 100 ? Math.round(amount.value / 10) * 10 : amount.value >= 20 ? Math.round(amount.value / 5) * 5 : Number(amount.value.toFixed(1));
   return `${Math.abs(rounded - amount.value) > 0.01 ? '≈ ' : ''}${rounded.toLocaleString('en-GB')} ${amount.unit}`;
@@ -60,7 +60,7 @@ export function recipeNeeds(recipe: { recipe_ingredients: string; recipe_serving
     const measured = parseAmount(item.quantity, true);
     const amount = count && measured ? { ...measured, value: measured.value * portions / count } : null;
     const spoon = /(?:^|\s)(el|tl|tbsp|tsp)\.?$/i.exec(item.quantity);
-    const spoonLabel = amount && spoon ? `${amountLabel({ value: amount.value / (/^(?:el|tbsp)$/i.test(spoon[1]) ? 15 : 5), unit: 'pc' }).replace(/ pieces$/, '')} ${/^(?:el|tbsp)$/i.test(spoon[1]) ? 'tbsp' : 'tsp'}` : null;
+    const spoonLabel = amount && spoon ? `${amountLabel({ value: amount.value / (/^(?:el|tbsp)$/i.test(spoon[1]) ? 15 : 5), unit: 'pc' }).replace(/ pieces?$/, '')} ${/^(?:el|tbsp)$/i.test(spoon[1]) ? 'tbsp' : 'tsp'}` : null;
     return { name: item.name, amount, text: [spoonLabel ?? (amount ? amountLabel(amount) : item.quantity), item.alternative].filter(Boolean).join(' · ') };
   });
 }

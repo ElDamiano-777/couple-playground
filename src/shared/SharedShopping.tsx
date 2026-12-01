@@ -313,7 +313,7 @@ export default function SharedShopping({
                 safeOfferPhoto(packs[0].photoUrl) : null;
               return <div className={`shopping-list-row${item.bought ? ' is-bought' : ''}`} key={item.id}>
               <input aria-label={item.bought ? `Return ${item.name} to active list` : `Mark ${item.name} as purchased`} type="checkbox" checked={item.bought} disabled={state.busy || !navigator.onLine} onChange={() => { void state.markBought(item).then(success => { if (success && !item.bought) setUndoItem(item); }); }} />
-              <button type="button" className="shopping-row-open" onClick={() => setDetail(item)}><span className="shopping-thumb" aria-hidden="true">{(photo || shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos)) ? <img src={photo || shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos)!} loading="lazy" referrerPolicy="no-referrer" alt="" /> : <ProductIllustration name={item.pet_food_id ? petFoodIllustrationName(item.name, item.notes) : item.name} />}</span><span className="shopping-row-copy"><strong>{shoppingDisplayName(item)}</strong><small><span className="shopping-row-category" data-category={item.category.toLowerCase()}>{item.category}</span>{item.notes && <span className="shopping-row-details">{item.notes}</span>}</small>{packs.map(pack => <small key={pack.offerId}>{packLabel(pack, today)}</small>)}</span></button>
+              <button type="button" className="shopping-row-open" onClick={() => setDetail(item)}><span className="shopping-thumb" aria-hidden="true">{(shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos) || photo) ? <img src={shoppingPhoto(item, state.favoritePhotos, state.petFoodPhotos) || photo!} loading="lazy" referrerPolicy="no-referrer" alt="" /> : <ProductIllustration name={item.pet_food_id ? petFoodIllustrationName(item.name, item.notes) : item.name} />}</span><span className="shopping-row-copy"><strong>{shoppingDisplayName(item)}</strong><small><span className="shopping-row-category" data-category={item.category.toLowerCase()}>{item.category}</span>{item.notes && <span className="shopping-row-details">{item.notes}</span>}</small>{packs.map(pack => <small key={pack.offerId}>{packLabel(pack, today)}</small>)}</span></button>
             </div>;
             };
             const groups = new Map<string, Map<string, ReactNode[]>>();
@@ -323,7 +323,7 @@ export default function SharedShopping({
               const storeKeys = stores.size && plan ? [...stores] : [null];
               for (const store of storeKeys) {
                 const packs = store && plan ? plan.packs.filter(pack => pack.store === store) : [];
-                const label = store ? storeNames[store] : 'Noch ohne Laden';
+                const label = store ? storeNames[store] : 'No store assigned';
                 const group = plan?.group ?? (item.category === 'Home' ? foodGroup(item.name) ?? 'Weitere Einkäufe' : item.category);
                 if (!groups.has(label)) groups.set(label, new Map());
                 const sections = groups.get(label)!;
@@ -343,7 +343,7 @@ export default function SharedShopping({
                 </div>);
               }
             }
-            const sortedGroups = [...groups].sort(([a], [b]) => a === 'Noch ohne Laden' ? 1 : b === 'Noch ohne Laden' ? -1 : a.localeCompare(b, 'de'));
+            const sortedGroups = [...groups].sort(([a], [b]) => a === 'No store assigned' ? 1 : b === 'No store assigned' ? -1 : a.localeCompare(b, 'de'));
             return <><h2 className="shopping-list-heading">Shopping list <span>{active.length}</span></h2>{total > 0 && <p className="shopping-total">Estimated total: <strong>≈ {euro(total)}</strong>{unpriced ? ` · ${unpriced} without price` : ''}</p>}<section className="shopping-active-list" aria-label="Items to buy">{active.length ? sortedGroups.map(([store, sections]) => <div key={store} className="shopping-store-group"><h3>{store}</h3>{[...sections].sort(([a], [b]) => a.localeCompare(b, 'de')).map(([group, rows]) => <div key={group}><h4>{group}</h4>{rows}</div>)}</div>) : <p className="shopping-empty">{query ? 'No items match your search.' : 'Your shopping list is empty.'}</p>}</section>
               {purchased.length > 0 && <details className="purchased-list shopping-purchased" open={purchasedOpen} onToggle={event => setPurchasedOpen(event.currentTarget.open)}><summary>Purchased ({purchased.length})</summary><div className="shopping-active-list">{purchased.map(item => row(item))}</div></details>}</>;
           })()}

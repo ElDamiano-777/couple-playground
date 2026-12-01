@@ -1,6 +1,7 @@
 /* Shared, local illustrations. Unknown custom products use the neutral fallback. */
 const productGroups: Record<string, string[]> = {
-  fish: ['fish', 'seafood', 'fisch'], meal: ['food', 'ready meal', 'ready meals'],
+  salt: ['salt', 'salz'], blackPepper: ['black pepper', 'peppercorns', 'schwarzer pfeffer', 'pfeffer'], spinach: ['spinach', 'spinat'], lemon: ['lemon', 'lemons', 'zitrone', 'zitronen'], noodles: ['noodles', 'ramen noodles', 'udon noodles'], mushroom: ['mushroom', 'mushrooms', 'champignon', 'champignons'], broccoli: ['broccoli', 'brokkoli'],
+  fish: ['fish', 'seafood', 'fisch', 'salmon', 'lachs'], meal: ['food', 'ready meal', 'ready meals'],
   carrot: ['carrot', 'carrots', 'karotte', 'karotten', 'mohren', 'mohre'], tomato: ['tomato', 'tomatoes', 'tomate', 'tomaten'], cucumber: ['cucumber', 'cucumbers', 'gurke', 'gurken'], potato: ['potato', 'potatoes', 'kartoffel', 'kartoffeln'], onion: ['onion', 'onions', 'zwiebel', 'zwiebeln'], pepper: ['pepper', 'peppers', 'bell pepper', 'bell peppers'], lettuce: ['salad', 'lettuce'],
   apple: ['apple', 'apples', 'apfel', 'aepfel'], banana: ['banana', 'bananas', 'banane', 'bananen'], orange: ['orange', 'oranges'], berries: ['berry', 'berries'], grapes: ['grape', 'grapes'], vegetables: ['vegetables', 'vegetable'], fruit: ['fruit'],
   milk: ['milk', 'milk carton', 'whole milk', 'skimmed milk', 'semi skimmed milk', 'oat milk', 'milch'], bread: ['bread', 'toast bread', 'toast', 'brot'], rolls: ['rolls', 'roll', 'brotchen', 'broetchen', 'semmel'], bagel: ['bagel', 'bagels'], croissant: ['croissant', 'croissants'], egg: ['egg', 'eggs', 'ei', 'eier'], cheese: ['cheese', 'sandwich cheese', 'kase'], gouda: ['gouda'], emmental: ['emmental', 'emmentaler'], mozzarella: ['mozzarella'], parmesan: ['parmesan', 'parmigiano'], creamCheese: ['cream cheese', 'cottage cheese', 'frischkase'], yogurt: ['yogurt', 'yoghurt'], butter: ['butter', 'spread'], cream: ['cream'],
@@ -49,6 +50,13 @@ export function ProductIllustration({ name, id }: { name: string; id?: string })
   const kind = productIllustrationKind(name, id);
   let shape;
   switch (kind) {
+    case 'salt': shape = <><path d="M11 5h10v4H11z" fill="#b6c0c2"/><path d="M10 9h12l2 18H8z" fill="#e9e9df"/><circle cx="13" cy="7" r=".8" fill="#555"/><circle cx="19" cy="7" r=".8" fill="#555"/></>; break;
+    case 'blackPepper': shape = <><path d="M12 5h8l1 5-2 3 3 14H10l3-14-2-3z" fill="#805c4d"/><circle cx="16" cy="4" r="2" fill="#bb9b83"/><path d="M11 22h10" stroke="#ba9681" strokeWidth="2"/></>; break;
+    case 'spinach': shape = <><path d="M16 27C8 23 5 17 7 11 9 5 14 4 17 8c3-4 8-2 9 3 2 7-3 13-10 16Z" fill="#79a77e"/><path d="M16 26V9m0 12-5-5m5 3 5-6" fill="none" stroke="#c5dfb6" strokeWidth="1.5"/></>; break;
+    case 'lemon': shape = <><ellipse cx="16" cy="17" rx="11" ry="8" transform="rotate(-25 16 17)" fill="#edd778"/><path d="M11 14c2-3 5-4 8-4" fill="none" stroke="#fff2b3" strokeWidth="2"/></>; break;
+    case 'mushroom': shape = <><path d="M13 18h6l2 9H11z" fill="#ead5bc"/><path d="M4 17C4 3 28 3 28 17c-5 3-19 3-24 0Z" fill="#b7866f"/></>; break;
+    case 'broccoli': shape = <><path d="M13 15h6l2 13H11z" fill="#91b779"/><circle cx="11" cy="13" r="7" fill="#7ba881"/><circle cx="21" cy="13" r="7" fill="#8ebc8d"/><circle cx="16" cy="9" r="7" fill="#9cc59b"/></>; break;
+    case 'noodles': shape = <><path d="M5 18h22c-1 7-5 10-11 10S6 25 5 18Z" fill="#a6c8c0"/><path d="M9 17c-2-3 3-4 1-7m5 7c-2-3 3-4 1-8m5 8c-2-3 3-4 1-7" fill="none" stroke="#e3bf84" strokeWidth="2"/></>; break;
     case 'fish': shape = <><path d="M4 16c5-8 14-10 21-3l5-4v14l-5-4C18 26 9 24 4 16Z" fill="#91c8ca"/><path d="M13 9l3-4 3 5m-6 13 3 4 3-5" fill="#77adaf"/><circle cx="10" cy="15" r="1.3" fill="#355d63"/></>; break;
     case 'meal': shape = <><circle cx="16" cy="17" r="12" fill="#d7c4df"/><circle cx="16" cy="17" r="9" fill="#f4e4d3"/><path d="M9 18c2-5 5-6 8-3 2-2 5-1 6 3-2 5-11 6-14 0Z" fill="#dea78b"/><path d="M13 12c0-2 1-3 2-4m4 5c0-2 1-3 2-4" fill="none" stroke="#8fb79c" strokeWidth="1.5"/></>; break;
     case 'ice': shape = <><path d="m4 17 9-4 7 4-9 5Z" fill="#c6e5ed"/><path d="m4 17 7 5v7l-7-5Zm7 5 9-5v7l-9 5Z" fill="#96c9d8"/><path d="m15 8 8-4 6 4-8 4Z" fill="#d6edf1"/><path d="m15 8 6 4v7l-6-4Zm6 4 8-4v7l-8 4Z" fill="#a9d6e0"/></>; break;

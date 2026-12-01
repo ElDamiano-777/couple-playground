@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { FolderEntry } from '../collections/useFolderEntries';
 import RecipeDetail from '../collections/RecipeDetail';
+import type { Offer } from '../offers/useOffers';
 import '../collections/recipes.css';
 import type { SharedShoppingState } from '../shared/useSharedShopping';
 import { euro, recipeEntryCost } from '../pricing/recipeCost';
@@ -12,7 +13,7 @@ type MealState = { weekStart: string; setWeekStart: (value: string) => void; ite
 const shiftedDay = (week: string, days: number) => { const date = new Date(`${week}T12:00:00`); date.setDate(date.getDate() + days); return date; };
 const dayName = (week: string, index: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }).format(shiftedDay(week, index));
 const weekShift = (week: string, amount: number) => localDate(shiftedDay(week, amount * 7));
-export default function MealPlanner({ plan, recipes, shopping, initialMeal = null, initialPlan = null, onBack, backLabel }: { onBack: () => void; backLabel: string; initialMeal?: MealPlanItem | null; initialPlan?: MealPlanItem | { day_index: number; meal_slot: MealSlot } | null; plan: MealState; recipes: FolderEntry[]; shopping: SharedShoppingState }) {
+export default function MealPlanner({ plan, recipes, shopping, offers, initialMeal = null, initialPlan = null, onBack, backLabel }: { onBack: () => void; backLabel: string; initialMeal?: MealPlanItem | null; initialPlan?: MealPlanItem | { day_index: number; meal_slot: MealSlot } | null; plan: MealState; recipes: FolderEntry[]; shopping: SharedShoppingState; offers: Offer[] }) {
   const [editing, setEditing] = useState<MealPlanItem | { day_index: number; meal_slot: MealSlot } | null>(initialPlan);
   const [viewing, setViewing] = useState<MealPlanItem | null>(initialMeal);
   const [menu, setMenu] = useState<MealPlanItem | null>(null);
@@ -24,7 +25,7 @@ export default function MealPlanner({ plan, recipes, shopping, initialMeal = nul
   const weekCost = useMemo(() => plan.items.filter(item => activeMealSlots.includes(item.meal_slot)).reduce((sum, item) => { const recipe = item.recipe_id ? recipes.find(entry => entry.id === item.recipe_id) : null; return sum + (recipe ? recipeEntryCost(recipe)?.total ?? 0 : 0); }, 0), [plan.items, recipes]);
   const openShopping = () => { setSelected(ingredients.map(item => item.id)); setShoppingOpen(true); };
   return <section className="meal-planner">{viewing ? <div className="meal-detail">
-    {viewedRecipe ? <RecipeDetail key={viewedRecipe.id} recipe={viewedRecipe} shopping={shopping} busy={plan.busy} online={navigator.onLine} backLabel="← Meals" onBack={() => setViewing(null)} /> : <><button className="text-action recipe-back" onClick={() => setViewing(null)}>← Meals</button><article className="meal-custom-detail"><h1>{viewing.title}</h1>{viewing.recipe_id && <p>This saved recipe is no longer available.</p>}</article></>}
+    {viewedRecipe ? <RecipeDetail key={viewedRecipe.id} recipe={viewedRecipe} shopping={shopping} offers={offers} busy={plan.busy} online={navigator.onLine} backLabel="← Meals" onBack={() => setViewing(null)} /> : <><button className="text-action recipe-back" onClick={() => setViewing(null)}>← Meals</button><article className="meal-custom-detail"><h1>{viewing.title}</h1>{viewing.recipe_id && <p>This saved recipe is no longer available.</p>}</article></>}
     <button className="primary meal-edit-dinner" onClick={() => { openEditor(viewing); setViewing(null); }}>Edit dinner</button>
   </div> : <><button className="text-action navigation-back" onClick={onBack}>← {backLabel}</button><p className="eyebrow">SHARED WEEKLY PLAN</p><h1>Meals<span>.</span></h1><p className="meal-lead">Plan dinner together.</p>
     <div className="meal-week-controls"><button aria-label="Previous week" onClick={() => plan.setWeekStart(weekShift(plan.weekStart, -1))}>‹</button><strong>{new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(`${plan.weekStart}T12:00:00`))} – {new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(shiftedDay(plan.weekStart, 6))}</strong><button aria-label="Next week" onClick={() => plan.setWeekStart(weekShift(plan.weekStart, 1))}>›</button><button className="text-button" disabled={plan.loading} onClick={() => void plan.refresh()}>Refresh</button></div>

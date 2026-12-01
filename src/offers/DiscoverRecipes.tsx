@@ -17,18 +17,6 @@ type Result = Awaited<ReturnType<typeof discoverRecipes>>[number];
 type Need = ReturnType<typeof recipeNeeds>[number];
 // Cooked beans are measured after draining; package weights may include liquid.
 function pricedNeed(need: Need) { return /^(?:chickpeas|kidney beans)$/i.test(need.name) ? { ...need, amount: null } : need; }
-function IngredientArt({name}: {name: string}) {
-  const key = name.toLowerCase();
-  if (key === 'salt') return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 5h10v4H11z" fill="#b6c0c2"/><path d="M10 9h12l2 18H8z" fill="#e9e9df"/><circle cx="13" cy="7" r=".8" fill="#555"/><circle cx="19" cy="7" r=".8" fill="#555"/></svg>;
-  if (key === 'black pepper') return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 5h8l1 5-2 3 3 14H10l3-14-2-3z" fill="#805c4d"/><circle cx="16" cy="4" r="2" fill="#bb9b83"/><path d="M11 22h10" stroke="#ba9681" strokeWidth="2"/></svg>;
-  if (/mushroom|champignon/.test(key)) return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 18h6l2 9H11z" fill="#ead5bc"/><path d="M4 17C4 3 28 3 28 17c-5 3-19 3-24 0Z" fill="#b7866f"/><path d="M8 14c2-5 5-7 9-7" fill="none" stroke="#e9c2a6" strokeWidth="2"/></svg>;
-  if (/salmon|fish/.test(key)) return <ProductIllustration name="fish"/>;
-  if (/spinach/.test(key)) return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27C8 23 5 17 7 11 9 5 14 4 17 8c3-4 8-2 9 3 2 7-3 13-10 16Z" fill="#79a77e"/><path d="M16 26V9m0 12-5-5m5 3 5-6" fill="none" stroke="#c5dfb6" strokeWidth="1.5"/></svg>;
-  if (/broccoli/.test(key)) return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 15h6l2 13H11z" fill="#91b779"/><circle cx="11" cy="13" r="7" fill="#7ba881"/><circle cx="21" cy="13" r="7" fill="#8ebc8d"/><circle cx="16" cy="9" r="7" fill="#9cc59b"/></svg>;
-  if (/chickpea/.test(key)) return <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#d9bc86" stroke="#bf9c6d"><circle cx="10" cy="11" r="5"/><circle cx="21" cy="11" r="5"/><circle cx="16" cy="21" r="5"/><circle cx="26" cy="22" r="4"/><circle cx="6" cy="22" r="4"/></g></svg>;
-  if (/tofu/.test(key)) return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m4 10 13-6 11 5-13 6z" fill="#f2e5cf"/><path d="m4 10 11 5v12L4 22z" fill="#d6c6ab"/><path d="m15 15 13-6v12l-13 6z" fill="#e9d8bd"/></svg>;
-  return <ProductIllustration name={name}/>;
-}
 const filters = ['All','Quick dinners','Chicken','Beef','Pork','Fish','Pasta','Vegetarian','Asian','Oven dishes'] as const;
 type RecipeFilter = typeof filters[number];
 function matchesFilter(recipe: DiscoveryRecipe, filter: RecipeFilter) {
@@ -51,7 +39,7 @@ function offerDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(date);
 }
 function OfferArt({offer, name}: {offer?: Offer; name: string}) {
-  return <span className="discovery-ingredient-art"><IngredientArt name={name}/>{offer?.photo && <img src={offer.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = 'none'; }}/>}</span>;
+  return <span className="discovery-ingredient-art"><ProductIllustration name={name}/>{offer?.photo && <img src={offer.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = 'none'; }}/>}</span>;
 }
 function RecipeArt({recipe, large = false}: {recipe: DiscoveryRecipe; large?: boolean}) {
   return <div className={`discovery-art${large ? ' discovery-art-large' : ''}`}>
@@ -103,7 +91,7 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
   async function saveRecipe(recipe: DiscoveryRecipe) {
     const existing = recipes.find(row => `saved:${row.id}` === recipe.id || (!!recipe.source && row.recipe_source_url === recipe.source));
     if (existing) return existing;
-    return save({title:recipe.title, notes:`Together original recipe · Beta; not cooking-tested. Estimated prep ${recipe.prepMinutes} min; cook ${recipe.cookMinutes} min.`, recipe_source_url:recipe.source, recipe_image_url:absoluteRecipeImage(recipe.photo), recipe_servings:recipe.servings ? String(recipe.servings) : '', preparation_minutes:String((recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0)), recipe_ingredients:recipe.ingredients, recipe_instructions:recipe.instructions});
+    return save({title:recipe.title, notes:`Together original recipe · Beta; not cooking-tested. Estimated prep ${recipe.prepMinutes} min; cook ${recipe.cookMinutes} min.`, recipe_source_url:recipe.source, recipe_category:recipe.category, recipe_image_url:absoluteRecipeImage(recipe.photo), recipe_servings:recipe.servings ? String(recipe.servings) : '', preparation_minutes:String((recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0)), recipe_ingredients:recipe.ingredients, recipe_instructions:recipe.instructions});
   }
   async function saveAction(recipe: DiscoveryRecipe, plan: boolean) {
     if (busy || (plan && !day)) return;

@@ -9,6 +9,7 @@ import { extractSharedUrl, importRecipe, publicUrl, recipeSourceUrl } from './re
 import { captionRecipe } from './captionRecipe';
 import { ingredientDetails, instructionSteps } from './recipeDetails';
 import RecipeDetail from './RecipeDetail';
+import type { Offer } from '../offers/useOffers';
 import { importedSocialPhoto } from './importedPhoto';
 import type { SharedShoppingState } from '../shared/useSharedShopping';
 import './collections.css';
@@ -104,7 +105,7 @@ function RecipeImage({ recipe }: { recipe: FolderEntry }) {
   return <span className="recipe-image">{photo ? <img src={photo} referrerPolicy="no-referrer" alt="" /> : <span aria-hidden="true"><Symbol name="recipe" /></span>}</span>;
 }
 
-export default function Recipes({ state, shopping, sharedRecipe, onClearSharedRecipe, onSignIn, onBack, backLabel }: { onBack: () => void; backLabel: string; state: FolderEntriesState; shopping: SharedShoppingState; sharedRecipe: string | null; onClearSharedRecipe: () => void; onSignIn: () => void }) {
+export default function Recipes({ state, shopping, offers, sharedRecipe, onClearSharedRecipe, onSignIn, onBack, backLabel }: { onBack: () => void; backLabel: string; state: FolderEntriesState; shopping: SharedShoppingState; offers: Offer[]; sharedRecipe: string | null; onClearSharedRecipe: () => void; onSignIn: () => void }) {
   const [filter, setFilter] = useState('All');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -209,7 +210,7 @@ export default function Recipes({ state, shopping, sharedRecipe, onClearSharedRe
   if (adding || (isEditing && state.edit)) return <section className="preview-page collection-page recipes-page recipe-editor-page" lang="en"><RecipeForm draft={isEditing && state.edit ? state.edit : state.drafts.recipe} setField={isEditing ? state.setEditField : state.setDraft} busy={state.busy} online={state.online} editing={isEditing} imported={imported} message={importMessage} error={state.error} onClose={() => { if (isEditing) state.cancelEdit(); else { setAdding(false); setImportMessage(''); } }} onSave={() => { if (isEditing) { void state.saveEdit(); } else void state.add()?.then(success => { if (success) { setAdding(false); setImportMessage(''); } }); }} /></section>;
   return <section className="preview-page collection-page recipes-page" lang="en">
     {selected ? <>
-      <RecipeDetail key={selected.id} recipe={selected} shopping={shopping} busy={state.busy} online={state.online} onBack={() => setSelectedId(null)} onEdit={() => state.startEdit(selected)} onDelete={() => { if (window.confirm(`Remove “${selected.title}” from your shared recipes?`)) void state.remove(selected)?.then(success => { if (success) setSelectedId(null); }); }} />
+      <RecipeDetail key={selected.id} recipe={selected} shopping={shopping} offers={offers} busy={state.busy} online={state.online} onBack={() => setSelectedId(null)} onEdit={() => state.startEdit(selected)} onDelete={() => { if (window.confirm(`Remove “${selected.title}” from your shared recipes?`)) void state.remove(selected)?.then(success => { if (success) setSelectedId(null); }); }} />
       {isEditing && state.edit && <RecipeForm draft={state.edit} setField={state.setEditField} busy={state.busy} online={state.online} editing error={state.error} onClose={state.cancelEdit} onSave={() => { void state.saveEdit(); }} />}
     </> : <>
       <button className="text-action navigation-back" onClick={onBack}>← {backLabel}</button>

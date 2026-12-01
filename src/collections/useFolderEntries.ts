@@ -177,7 +177,7 @@ export function useFolderEntries({
   async function addDiscoveredRecipe(draft: Partial<Draft>) {
     let saved: FolderEntry | null = null;
     const success = await perform(async () => {
-      const result = await supabase.from(`folder_entries`).insert({ household_id: household, kind: `recipe`, title: (draft.title ?? ``).trim().slice(0, 150), notes: draft.notes ?? ``, recipe_source_url: draft.recipe_source_url || null, recipe_image_url: draft.recipe_image_url || null, recipe_servings: draft.recipe_servings || null, preparation_minutes: draft.preparation_minutes ? Number(draft.preparation_minutes) : null, recipe_ingredients: draft.recipe_ingredients ?? ``, recipe_instructions: draft.recipe_instructions ?? `` }).select().single();
+      const result = await supabase.from(`folder_entries`).insert({ household_id: household, kind: `recipe`, title: (draft.title ?? ``).trim().slice(0, 150), notes: draft.notes ?? ``, recipe_category: draft.recipe_category || null, recipe_source_url: draft.recipe_source_url || null, recipe_image_url: draft.recipe_image_url || null, recipe_servings: draft.recipe_servings || null, preparation_minutes: draft.preparation_minutes ? Number(draft.preparation_minutes) : null, recipe_ingredients: draft.recipe_ingredients ?? ``, recipe_instructions: draft.recipe_instructions ?? `` }).select().single();
       if (result.error || !result.data) throw result.error ?? new Error(`No saved entry`);
       if (!isCurrent()) return;
       saved = result.data as FolderEntry;

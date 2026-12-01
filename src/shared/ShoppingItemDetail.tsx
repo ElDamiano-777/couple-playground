@@ -1,10 +1,11 @@
+import { safeOfferPhoto } from '../offers/offerThumbnail';
 import { packLabel } from '../offers/purchasePlan';
 import { offerWeek } from '../offers/useOffers';
 import type { ShoppingItem } from './useSharedShopping';
 import { ProductIllustration, petFoodIllustrationName } from './ProductIllustration';
 
 export function shoppingPhoto(item: ShoppingItem, favoritePhotos: Record<string, string | null>, petFoodPhotos: Record<string, string | null>) {
-  return item.pet_food_id ? petFoodPhotos[item.pet_food_id] ?? null : item.favorite_id ? favoritePhotos[item.favorite_id] ?? null : null;
+  return (item.pet_food_id ? petFoodPhotos[item.pet_food_id] : item.favorite_id ? favoritePhotos[item.favorite_id] : null) || safeOfferPhoto(item.purchase_plan?.packs?.find(pack => pack.to >= offerWeek().today)?.photoUrl) || null;
 }
 
 function field(notes: string, label: string) {

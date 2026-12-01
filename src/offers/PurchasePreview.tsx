@@ -3,10 +3,11 @@ import type { PurchaseChange, SharedShoppingState } from '../shared/useSharedSho
 import { packLabel, productKey } from './purchasePlan';
 import { offerWeek } from './useOffers';
 
-export default function PurchasePreview({ entries, shopping, close }: {
+export default function PurchasePreview({ entries, shopping, close, onSaved }: {
   entries: PurchaseChange[];
   shopping: SharedShoppingState;
   close: () => void;
+  onSaved?: () => void;
 }) {
   const [choices, setChoices] = useState<Record<number, boolean>>({});
   const [names, setNames] = useState<Record<number, string>>({});
@@ -43,7 +44,7 @@ export default function PurchasePreview({ entries, shopping, close }: {
     </div>)}</div>
     {shopping.error && <p role="alert">{shopping.error}</p>}
     <div className="shopping-edit-actions">
-      <button type="button" className="primary" disabled={!changes.length || conflicts || shopping.busy || !shopping.household} onClick={() => void shopping.savePurchasePreview(changes).then(saved => { if (saved) close(); })}>Save to shopping list</button>
+      <button type="button" className="primary" disabled={!changes.length || conflicts || shopping.busy || !shopping.household} onClick={() => void shopping.savePurchasePreview(changes).then(saved => { if (saved) { onSaved?.(); close(); } })}>Save to shopping list</button>
       <button type="button" className="text-action" disabled={shopping.busy} onClick={close}>Close</button>
     </div>
   </section></div>;

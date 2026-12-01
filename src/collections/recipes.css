@@ -94,3 +94,20 @@
 .recipe-price{margin-left:auto;flex:none;color:#79518c;font-size:12px;white-space:nowrap}
 .recipe-card-price{color:#79518c;font-weight:700}
 .shopping-total{margin:4px 0 10px;color:#403448;font-size:14px}
+
+/* Match the compact discovery recipe presentation in the library and dinner views. */
+.recipe-detail .recipe-image{aspect-ratio:auto;min-height:0;background:#eee7e9}
+.recipe-detail .recipe-image img{height:auto;max-height:70vh;object-fit:contain}
+.recipe-detail-copy h1,.meal-detail .recipe-detail-copy h1{font-family:inherit;font-size:clamp(23px,6vw,28px);letter-spacing:-.3px}
+.recipe-card-copy strong{font-family:inherit;font-size:16px}
+.recipe-detail-copy{padding:16px}
+.recipe-details-section{margin:18px 0}
+.recipe-ingredient{flex-wrap:wrap;padding:9px;border:1px solid #e6dfe8;border-radius:12px;margin:6px 0;background:#f8f5f8}
+.recipe-ingredient-art{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:10px;background:#eadddf;overflow:hidden}
+.recipe-ingredient-art svg,.recipe-ingredient-art img{width:100%;height:100%;object-fit:contain}
+.recipe-offer{flex-basis:100%;padding-left:70px;color:#427765;line-height:1.4}
+.recipe-steps{gap:8px}.recipe-steps li{padding:10px;border-radius:12px;background:#f5eff4}.recipe-steps li label{display:flex;align-items:flex-start;gap:10px}.recipe-steps li input{width:20px;height:20px;flex:none;accent-color:#9161b6}.recipe-steps li label>span{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#ead9f7;color:#8040a2;font-weight:700}
+:root[data-theme="dark"] .recipe-ingredient,:root[data-theme="dark"] .recipe-steps li{background:#292733;border-color:#383440;color:#f7f5fa}
+:root[data-theme="dark"] .recipe-ingredient-name,:root[data-theme="dark"] .recipe-ingredient input:checked ~ .recipe-ingredient-name{color:#f7f5fa}
+:root[data-theme="dark"] .recipe-offer{color:#9cd4b4}
+:root[data-theme="dark"] .recipe-quantity,:root[data-theme="dark"] .recipe-details-section p{color:#bdb7c8}
