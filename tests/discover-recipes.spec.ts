@@ -24,3 +24,25 @@ test('discovery works with no saved recipes and supports review, save and plan',
   await recipe.getByRole('button',{name:'Save recipe',exact:true}).click(); await expect(recipe.getByText('Recipe saved to your shared collection.')).toBeVisible();
   await recipe.getByLabel('Dinner date').fill('2026-11-28'); await recipe.getByRole('button',{name:'Save & plan dinner'}).click(); await expect(recipe.getByText('Recipe saved and dinner planned.')).toBeVisible();
 });
+
+test('salmon photo remains uncropped and opens a closable fullscreen viewer on mobile', async ({page,context}) => {
+  await page.setViewportSize({width:390,height:844});
+  const server=transport(); await server.attach(context);
+  await page.clock.setFixedTime(new Date('2026-11-27T12:00:00Z'));
+  await context.route(`${api}/rest/v1/offers?**`,r=>r.fulfill({json:[{origin:'import',household_id:null,store:'kaufland',category:'Fish & Seafood',brand:'',valid_from:'2026-11-26',valid_to:'2026-11-29',regular_price_cents:699,base_price_text:'',id:'salmon',title:'Lachs',quantity_text:'300 g',price_cents:499}]}));
+  await context.route(`${api}/rest/v1/offer_import_runs?**`,r=>r.fulfill({json:[]}));
+  await context.route(`${api}/rest/v1/offer_match_rejections?**`,r=>r.fulfill({json:[]}));
+  await page.goto('./?offers'); await page.getByRole('button',{name:'Masha',exact:true}).click(); await page.getByLabel('Password',{exact:true}).fill(pocPassword); await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Shopping',exact:true}).click(); await page.getByRole('button',{name:/This week’s offers/}).click();
+  const section=page.locator('.discover-recipes'); if(await section.getByRole('button',{name:/Show more/}).count()) await section.getByRole('button',{name:/Show more/}).click();
+  const card=section.getByRole('button',{name:/Lemon salmon with spinach rice/}); await expect(card).toBeVisible(); const thumbnail=card.locator('img');
+  await expect(thumbnail).toHaveCSS('object-fit','contain'); await card.click();
+  const detail=page.getByRole('dialog',{name:'Lemon salmon with spinach rice',exact:true}); const image=detail.locator('.discovery-dish-photo'); await expect(image).toHaveCSS('object-fit','contain');
+  const sizes=await image.evaluate((img:HTMLImageElement)=>({width:img.getBoundingClientRect().width,height:img.getBoundingClientRect().height,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight}));
+  expect(sizes.naturalWidth).toBeGreaterThan(0); expect(Math.abs(sizes.width/sizes.height-sizes.naturalWidth/sizes.naturalHeight)).toBeLessThan(.01);
+  const openPhoto=detail.getByRole('button',{name:/image fullscreen/}); await openPhoto.click();
+  const viewer=page.getByRole('dialog',{name:'Lemon salmon with spinach rice image'}); await expect(viewer).toBeVisible(); await expect(viewer.locator('img')).toHaveCSS('object-fit','contain'); await expect(viewer.locator('img')).toHaveAttribute('src',await image.getAttribute('src') as string);
+  await viewer.getByRole('button',{name:'Close',exact:true}).click(); await expect(viewer).toBeHidden(); await expect(detail).toBeVisible(); await expect(openPhoto).toBeFocused();
+  await openPhoto.click(); await page.keyboard.press('Escape'); await expect(viewer).toBeHidden(); await expect(detail).toBeVisible();
+  await detail.getByRole('button',{name:'Close recipe'}).click(); await expect(detail).toBeHidden();
+});
