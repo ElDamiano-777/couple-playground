@@ -12,6 +12,7 @@ test('discovery works with no saved recipes and supports review, save and plan',
   let added: any[] = []; await context.route(`${api}/rest/v1/rpc/save_purchase_preview`,r=>{ added = r.request().postDataJSON().changes; return r.fulfill({json:{}}); });
   await page.goto('./?offers'); await page.getByRole('button',{name:'Masha',exact:true}).click(); await page.getByLabel('Password',{exact:true}).fill(pocPassword); await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Shopping',exact:true}).click(); await page.getByRole('button',{name:/This week’s offers/}).click();
+  const section=page.locator('.discover-recipes'); await section.getByRole('button',{name:'Beef',exact:true}).click(); await expect(section.getByRole('button',{name:/Beef and potato skillet/})).toBeVisible(); await section.getByLabel('Sort').selectOption('quickest'); await section.getByRole('button',{name:'All',exact:true}).click(); await section.getByLabel('Sort').selectOption('savings');
   await page.getByRole('button',{name:/Show more/}).click();
   await page.getByRole('button',{name:/Mushroom and potato pan/}).click();
   let recipe=page.getByRole('dialog',{name:'Mushroom and potato pan'}); await expect(recipe).toBeVisible(); await expect(recipe.locator('.discovery-ingredient').filter({hasText:'Onion'})).toContainText('Zwiebeln'); await expect(recipe.locator('.discovery-ingredient').filter({hasText:'Onion'})).toContainText('Required package quantity unknown');

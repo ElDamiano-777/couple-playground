@@ -15,12 +15,38 @@ type Need = ReturnType<typeof recipeNeeds>[number];
 function pricedNeed(need: Need) { return need.name.toLowerCase() === 'chickpeas' ? { ...need, amount: null } : need; }
 function IngredientArt({name}: {name: string}) {
   const key = name.toLowerCase();
+  if (key === 'salt') return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 5h10v4H11z" fill="#b6c0c2"/><path d="M10 9h12l2 18H8z" fill="#e9e9df"/><circle cx="13" cy="7" r=".8" fill="#555"/><circle cx="19" cy="7" r=".8" fill="#555"/></svg>;
+  if (key === 'black pepper') return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 5h8l1 5-2 3 3 14H10l3-14-2-3z" fill="#805c4d"/><circle cx="16" cy="4" r="2" fill="#bb9b83"/><path d="M11 22h10" stroke="#ba9681" strokeWidth="2"/></svg>;
   if (/mushroom|champignon/.test(key)) return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 18h6l2 9H11z" fill="#ead5bc"/><path d="M4 17C4 3 28 3 28 17c-5 3-19 3-24 0Z" fill="#b7866f"/><path d="M8 14c2-5 5-7 9-7" fill="none" stroke="#e9c2a6" strokeWidth="2"/></svg>;
   if (/salmon|fish/.test(key)) return <ProductIllustration name="fish"/>;
   if (/broccoli|spinach/.test(key)) return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 15h6l2 13H11z" fill="#91b779"/><circle cx="11" cy="13" r="7" fill="#7ba881"/><circle cx="21" cy="13" r="7" fill="#8ebc8d"/><circle cx="16" cy="9" r="7" fill="#9cc59b"/></svg>;
   if (/chickpea/.test(key)) return <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#d9bc86" stroke="#bf9c6d"><circle cx="10" cy="11" r="5"/><circle cx="21" cy="11" r="5"/><circle cx="16" cy="21" r="5"/><circle cx="26" cy="22" r="4"/><circle cx="6" cy="22" r="4"/></g></svg>;
   if (/tofu/.test(key)) return <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m4 10 13-6 11 5-13 6z" fill="#f2e5cf"/><path d="m4 10 11 5v12L4 22z" fill="#d6c6ab"/><path d="m15 15 13-6v12l-13 6z" fill="#e9d8bd"/></svg>;
   return <ProductIllustration name={name}/>;
+}
+const filters = ['All','Quick dinners','Chicken','Beef','Pork','Fish','Pasta','Vegetarian','Asian','Oven dishes'] as const;
+type RecipeFilter = typeof filters[number];
+function matchesFilter(recipe: DiscoveryRecipe, filter: RecipeFilter) {
+  const ingredients = (recipe.mainIngredients ?? []).join(' ').toLowerCase();
+  switch (filter) {
+    case 'All': return true;
+    case 'Quick dinners': return (recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0) <= 35;
+    case 'Chicken': return /chicken/.test(ingredients);
+    case 'Beef': return /beef/.test(ingredients);
+    case 'Pork': return /pork/.test(ingredients);
+    case 'Fish': return /fish|salmon/.test(ingredients);
+    case 'Pasta': return /pasta|noodles/.test(ingredients);
+    case 'Vegetarian': return !/chicken|beef|pork|fish|salmon/.test(ingredients);
+    case 'Asian': return /ginger|soy|curry/.test(`${recipe.title} ${recipe.ingredients}`.toLowerCase());
+    case 'Oven dishes': return /oven/.test(recipe.instructions.toLowerCase());
+  }
+}
+function offerDate(value: string) {
+  const date = new Date(`${value}T12:00:00Z`);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'}).format(date);
+}
+function OfferArt({offer, name}: {offer?: Offer; name: string}) {
+  return <span className="discovery-ingredient-art"><IngredientArt name={name}/>{offer?.photo && <img src={offer.photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = 'none'; }}/>}</span>;
 }
 function RecipeArt({recipe, large = false}: {recipe: DiscoveryRecipe; large?: boolean}) {
   const ingredients = (recipe.mainIngredients ?? []).slice(0, 3);
@@ -36,6 +62,8 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
   const [loading,setLoading] = useState(false); const [error,setError] = useState('');
   const [opened,setOpened] = useState<string | null>(null); const [home,setHome] = useState<Record<string,boolean>>({});
   const [servings,setServings] = useState(2); const [expanded,setExpanded] = useState(false);
+  const [filter,setFilter] = useState<RecipeFilter>('All');
+  const [sort,setSort] = useState('savings'); const [refreshVersion,setRefreshVersion] = useState(0);
   const [day,setDay] = useState(''); const [busy,setBusy] = useState(false); const [notice,setNotice] = useState('');
   const closeRef = useRef<HTMLButtonElement>(null); const opener = useRef<HTMLElement | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -59,7 +87,7 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
   }, [opened]);
   async function search() {
     if (loading) return; abort.current?.abort(); const controller = new AbortController(); abort.current = controller;
-    setLoading(true); setError(''); try { setResults(await discoverRecipes(offers, offerWeek().today, togetherProvider, controller.signal)); }
+    setLoading(true); setError(''); try { setResults(await discoverRecipes(offers, offerWeek().today, togetherProvider, controller.signal)); setRefreshVersion(value => value + 1); setExpanded(false); }
     catch { if (!controller.signal.aborted) setError('Recipe discovery is unavailable. Please try again.'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
   }
@@ -96,20 +124,30 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
   const total = priced.reduce((sum,line) => sum + (line.line.cents ?? 0),0);
   const used = priced.reduce((sum,line) => sum + (line.line.usedCents ?? 0),0);
   const saving = priced.reduce((sum,line) => sum + line.line.saving,0);
+  const filtered = (results ?? []).filter(result => matchesFilter(result.recipe,filter)).sort((a,b) => {
+    const time = (item: Result) => (item.recipe.prepMinutes ?? 0) + (item.recipe.cookMinutes ?? 0);
+    const comparison = sort === 'quickest' ? time(a)-time(b) : sort === 'offers' ? b.matched.length-a.matched.length : b.saving-a.saving;
+    const tie = (item: Result) => ([...item.recipe.id].reduce((n,c)=>((n*31+c.charCodeAt(0))>>>0),0) ^ Math.imul(refreshVersion,2654435761)) >>> 0;
+    return comparison || b.mainMatches-a.mainMatches || tie(a)-tie(b);
+  });
+  const visible = expanded ? filtered : filtered.slice(0, Math.min(4, filtered.length)).map((_,index) => filtered[(index + refreshVersion * 4) % filtered.length]);
   return <section className="offer-recipes discover-recipes" aria-labelledby="discover-recipes-title">
     <div className="discovery-heading"><div><h2 className="offer-heading" id="discover-recipes-title">Discover new recipes <small>Beta</small></h2><p>Dinner ideas inspired by this week’s offers.</p></div><button type="button" className="discovery-refresh" disabled={loading || !offers.length} onClick={() => void search()}>{loading ? 'Finding…' : '↻ Refresh ideas'}</button></div>
     {error && !opened && <p role="alert">{error}</p>}{notice && !opened && <p role="status">{notice}</p>}
     {results && !results.length && <p className="home-empty">No matching dinner recipes are available right now.</p>}
-    <div className="discovery-grid">{results?.slice(0,expanded ? undefined : 4).map(({recipe: item,matched,saving: discount}) => <button type="button" className="discovery-card" key={item.id} onClick={event => { opener.current = event.currentTarget; setServings(2); setDay(''); setNotice(''); setError(''); setOpened(item.id); }}>
+    <div className="discovery-filters" aria-label="Recipe filters">{filters.map(item=><button type="button" key={item} aria-pressed={filter===item} onClick={()=>{setFilter(item);setExpanded(false);setRefreshVersion(0);}}>{item}</button>)}</div>
+    <label className="discovery-sort">Sort <select value={sort} onChange={event=>{setSort(event.target.value);setRefreshVersion(0);}}><option value="savings">Best savings</option><option value="offers">Most ingredients on offer</option><option value="quickest">Quickest dinners</option></select></label>
+    {!!results?.length && !filtered.length && <p className="home-empty">No matching recipes in this category right now.</p>}
+    <div className="discovery-grid">{visible.map(({recipe: item,matched,saving: discount}) => <button type="button" className="discovery-card" key={item.id} onClick={event => { opener.current = event.currentTarget; setServings(2); setDay(''); setNotice(''); setError(''); setOpened(item.id); }}>
       <RecipeArt recipe={item}/><span className="discovery-card-copy"><strong>{item.title}</strong><small>◷ {(item.prepMinutes ?? 0)+(item.cookMinutes ?? 0)} min · {matched.length} on offer</small><span className="discovery-stores">{[...new Set(matched.map(o=>storeNames[o.store]))].join(' · ')}</span>{discount > 0 && <span className="discovery-saving">Save up to {euro(discount)} on one of each pack</span>}</span>
     </button>)}</div>
-    {!!results && results.length > 4 && <button className="discovery-show-more" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : `Show more (${results.length - 4})`}</button>}
+    {filtered.length > 4 && <button className="discovery-show-more" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : `Show more (${filtered.length - 4})`}</button>}
     {recipe && current && createPortal(<div className="discovery-overlay"><section className="discovery-dialog" role="dialog" aria-modal="true" aria-label={recipe.title}>
       <div className="discovery-dialog-header"><span>Recipe · Beta</span><button ref={closeRef} type="button" onClick={() => setOpened(null)} aria-label="Close recipe">×</button></div>
       <div className="discovery-dialog-body"><RecipeArt recipe={recipe} large/><h2>{recipe.title}</h2><p className="discovery-meta">◷ Prep {recipe.prepMinutes} min · Cook {recipe.cookMinutes} min (estimated)</p>
       <div className="discovery-portions"><strong>Servings</strong><div><button type="button" aria-label="Decrease servings" disabled={servings<=1} onClick={()=>setServings(servings-1)}>−</button><output aria-label="Servings">{servings}</output><button type="button" aria-label="Increase servings" disabled={servings>=24} onClick={()=>setServings(servings+1)}>+</button></div></div>
-      <div className="discovery-cost"><strong>Offer cost overview</strong><span>{priced.length} of {required.length} required ingredients priced</span>{priced.length > 0 && <span>{priced.length === required.length ? 'Shopping cost' : 'Known package costs'}: <b>{euro(total)}</b></span>}{priced.length > 0 && priced.every(item=>item.line.usedCents !== null) && <span>Estimated amount used{priced.length < required.length ? ' (priced ingredients)' : ''}: {euro(used)}</span>}{saving>0 && <span className="discovery-saving">Verified pack savings: {euro(saving)}</span>}<small>Unknown prices are excluded. Package costs may cover more than the recipe uses.</small></div>
-      <h3>Ingredients</h3><p className="discovery-hint">Already at home? Check the ingredients you have.</p><div className="discovery-ingredients">{lines.map(({need,index,line,matched,atHome})=><label key={index} className={`discovery-ingredient${atHome?' is-home':''}`}><input type="checkbox" checked={atHome} onChange={event=>setHome({...home,[`${recipe.id}:${index}`]:event.target.checked})} aria-label={`Already at home: ${need.name}`}/><span className="discovery-ingredient-art"><IngredientArt name={need.name}/></span><span className="discovery-ingredient-copy"><strong>{need.name}</strong><small>{need.text}</small>{matched && line.plan.packs.length > 0 && !line.plan.packs.some(pack => pack.offerId === matched.id) && <small>Matched offer: {matched.title} · {storeNames[matched.store]} · {euro(matched.price_cents)} per pack · until {matched.valid_to}</small>}{line.plan.packs.length ? line.plan.packs.map(pack=><small key={pack.offerId}>{pack.count} × {pack.quantity} · {storeNames[pack.store]} · {euro(pack.price)} per pack · until {pack.to}</small>) : matched ? <small>{matched.title} · {storeNames[matched.store]} · {euro(matched.price_cents)} per pack · until {matched.valid_to}. Required package quantity unknown.</small> : <small>No verified price</small>}</span></label>)}</div>
+      <div className="discovery-cost"><strong>Offer cost overview</strong><span>{priced.length} of {required.length} required ingredients priced</span>{priced.length > 0 && <span>{priced.length === required.length ? 'Shopping cost' : 'Known package costs'}: <b>{euro(total)}</b></span>}{priced.length > 0 && priced.every(item=>item.line.usedCents !== null) && <span>Estimated amount used{priced.length < required.length ? ' (priced ingredients)' : ''}: {euro(used)}</span>}{saving>0 && <span className="discovery-saving">Verified savings on required priced packs: {euro(saving)}</span>}<small>Unknown prices are excluded. Cards show savings on one of each matched offer; your savings here use the packs required and exclude items at home.</small></div>
+      <h3>Ingredients</h3><p className="discovery-hint">Already at home? Check the ingredients you have.</p><div className="discovery-ingredients">{lines.map(({need,index,line,matched,atHome})=><label key={index} className={`discovery-ingredient${atHome?' is-home':''}${matched?' is-offer':''}`}><input type="checkbox" checked={atHome} onChange={event=>setHome({...home,[`${recipe.id}:${index}`]:event.target.checked})} aria-label={`Already at home: ${need.name}`}/><OfferArt offer={matched} name={need.name}/><span className="discovery-ingredient-copy"><strong>{need.name}</strong><small>{need.text}</small>{matched && line.plan.packs.length > 0 && !line.plan.packs.some(pack => pack.offerId === matched.id) && <small>Matched offer: {matched.title} · {storeNames[matched.store]} · {euro(matched.price_cents)} per pack · until {offerDate(matched.valid_to)}</small>}{line.plan.packs.length ? line.plan.packs.map(pack=><small key={pack.offerId}>{pack.count} × {pack.quantity} · {storeNames[pack.store]} · {euro(pack.price)} per pack · until {offerDate(pack.to)}</small>) : matched ? <small>{matched.title} · {storeNames[matched.store]} · {euro(matched.price_cents)} per pack · until {offerDate(matched.valid_to)}. Required package quantity unknown.</small> : <small>No verified price</small>}</span></label>)}</div>
       <h3>Cooking steps</h3><ol className="discovery-steps">{recipe.instructions.split('\n').map((step,index)=><li key={index}>{step.replace(/^\d+\.\s*/, '')}</li>)}</ol><p className="discovery-hint">Beta · Not cooking-tested. Keep raw meat and fish separate from other food; wash hands and utensils after handling.</p>
       {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
       <div className="discovery-actions"><button type="button" className="discovery-primary" disabled={!shopping.household || busy || !required.length} onClick={()=>review(recipe)}>Add ingredients to shopping list</button><button type="button" disabled={!shopping.household || busy} onClick={()=>void saveAction(recipe,false)}>Save recipe</button><label>Dinner date <input type="date" min={localDate(new Date())} value={day} onChange={event=>setDay(event.target.value)} /></label><button type="button" disabled={!shopping.household || busy || !day} onClick={()=>void saveAction(recipe,true)}>Save & plan dinner</button></div>

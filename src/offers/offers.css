@@ -290,3 +290,16 @@
 :root[data-theme="dark"] .discovery-actions .discovery-primary { background:#8656b2; color:white; }
 :root[data-theme="dark"] .discovery-cost { background:#23382e; } :root[data-theme="dark"] .discovery-cost small { color:#b1cbb8; }
 :root[data-theme="dark"] .discovery-ingredient { background:#2b2731; } :root[data-theme="dark"] .discovery-ingredient-art { background:#403842; }
+.discovery-filters { display:flex; gap:7px; overflow-x:auto; max-width:100%; padding:2px 0 5px; scrollbar-width:none; }
+.discovery-filters::-webkit-scrollbar { display:none; }
+.discovery-filters button { flex:none; border:1px solid #d5c6e0; border-radius:999px; background:transparent; color:inherit; padding:8px 12px; min-height:40px; font-size:12px; }
+.discovery-filters button[aria-pressed=true] { background:#eee2f8; border-color:#a979c7; color:#55306d; }
+.discovery-sort { display:flex; gap:8px; align-items:center; justify-self:end; font-size:12px; }
+.discovery-sort select { border:1px solid #d5c6e0; border-radius:9px; background:transparent; color:inherit; min-height:38px; padding:5px 8px; }
+.discovery-ingredient.is-offer { box-shadow:inset 3px 0 #72b791; }
+.discovery-ingredient-art { position:relative; overflow:hidden; }
+.discovery-ingredient-art img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#fff; }
+.discovery-steps li { padding:9px 10px; border-radius:10px; background:#f5eff4; }
+:root[data-theme="dark"] .discovery-filters button { border-color:#514457; }
+:root[data-theme="dark"] .discovery-filters button[aria-pressed=true] { background:#493458; color:#f6e8ff; border-color:#a47ac0; }
+:root[data-theme="dark"] .discovery-steps li { background:#2b2731; }
