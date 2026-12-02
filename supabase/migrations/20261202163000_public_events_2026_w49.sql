@@ -1,0 +1,280 @@
+begin;
+insert into together_private.public_date_events
+  (occurrence_key, title, category, starts_at, closes_at, city, venue, price, description, source_url, image_url, rank)
+select occurrence_key, title, category, starts_at, closes_at, city, venue, price, description, source_url, image_url, rank
+from jsonb_to_recordset($events$[
+  {
+    "occurrence_key": "dueren:weihnachtsmarkt:2026-w49",
+    "title": "Dürener Weihnachtsmarkt",
+    "category": "markets",
+    "starts_at": "2026-12-04T11:00:00+01:00",
+    "closes_at": "2026-12-06T21:00:00+01:00",
+    "city": "Düren",
+    "venue": "Marktplatz",
+    "price": "Eintritt frei",
+    "description": "Bummel über den Marktplatz, Freitag bis Sonntag täglich ab 11 Uhr.",
+    "source_url": "https://www.dueren.de/kultur-tourismus/veranstaltungen/veranstaltungskalender/veranstaltung/duerener-weihnachtsmarkt",
+    "rank": 1
+  },
+  {
+    "occurrence_key": "dueren:procreate:2026-12-05",
+    "title": "Digitales Zeichnen mit Procreate",
+    "category": "making",
+    "starts_at": "2026-12-05T11:00:00+01:00",
+    "city": "Düren",
+    "venue": "VHS Rur-Eifel",
+    "price": null,
+    "description": "Ein Einstieg ins Zeichnen und Illustrieren mit Procreate.",
+    "source_url": "https://www.dueren.de/kultur-tourismus/veranstaltungen/veranstaltungskalender/veranstaltung/digitales-zeichnen-in-procreate-05-12-2026",
+    "rank": 2
+  },
+  {
+    "occurrence_key": "dueren:knippschaff:2026-12-04",
+    "title": "De Knippschaff: Weihnachtskonzert",
+    "category": "music",
+    "starts_at": "2026-12-04T19:00:00+01:00",
+    "city": "Düren",
+    "venue": "Haus der Stadt",
+    "price": null,
+    "description": "Weihnachtskonzert der Dürener Band im Theater.",
+    "source_url": "https://www.dueren.de/kultur-tourismus/veranstaltungen/veranstaltungskalender/veranstaltung/de-knippschaft-weihnachtskonzert",
+    "rank": 3
+  },
+  {
+    "occurrence_key": "dueren:open-vinyl:2026-12-05",
+    "title": "Open Vinyl Bar",
+    "category": "nightlife",
+    "starts_at": "2026-12-05T20:00:00+01:00",
+    "city": "Düren",
+    "venue": "KOMM",
+    "price": null,
+    "description": "Eigene Schallplatten mitbringen und in der KOMM-Kneipe anhören.",
+    "source_url": "https://www.dueren.de/kultur-tourismus/veranstaltungen/veranstaltungskalender/veranstaltung/open-vinyl-bar-vorlage_copy",
+    "rank": 4
+  },
+  {
+    "occurrence_key": "dueren:coco:2026-12-04",
+    "title": "Coco Catastrophe & die Attentäter der Liebe",
+    "category": "music",
+    "starts_at": "2026-12-04T20:00:00+01:00",
+    "city": "Düren",
+    "venue": "KOMM",
+    "price": null,
+    "description": "Ein Mix aus Rock, Blues und Schlager auf der kleinen Bühne.",
+    "source_url": "https://www.dueren.de/kultur-tourismus/veranstaltungen/veranstaltungskalender/veranstaltung/coco-catastrophe-die-attentaeter-der-liebe",
+    "rank": 5
+  },
+  {
+    "occurrence_key": "juelich:advent:2026-12-06",
+    "title": "Jülich im Advent",
+    "category": "markets",
+    "starts_at": "2026-12-06T13:00:00+01:00",
+    "city": "Jülich",
+    "venue": "Innenstadt und Schlossplatz",
+    "price": null,
+    "description": "Adventsprogramm rund um den Schlossplatz und die Innenstadt.",
+    "source_url": "https://www.juelich.de/advent",
+    "rank": 6
+  },
+  {
+    "occurrence_key": "zuelpich:nikolauslauf:2026-12-06",
+    "title": "Nikolauslauf am Wassersportsee",
+    "category": "outdoors",
+    "starts_at": "2026-12-06T12:00:00+01:00",
+    "city": "Zülpich",
+    "venue": "Seepark",
+    "price": "Zuschauen kostenlos",
+    "description": "Den Lauf rund um den See anschauen oder sich für eine Strecke anmelden.",
+    "source_url": "https://www.zuelpich.de/kultur-sport/veranstaltungskalender.php",
+    "rank": 7
+  },
+  {
+    "occurrence_key": "aachen:domthron:2026-12-06",
+    "title": "Königsthron im Aachener Dom",
+    "category": "art",
+    "starts_at": "2026-12-06T12:00:00+01:00",
+    "closes_at": "2026-12-06T16:15:00+01:00",
+    "city": "Aachen",
+    "venue": "Aachener Dom",
+    "price": null,
+    "description": "Den Königsthron aus der Nähe sehen; der Zugang ist bis 16:15 Uhr möglich.",
+    "source_url": "https://charlie.aachen-tourismus.de/event/thronbesichtigungen-ohne-fuehrung",
+    "rank": 8
+  },
+  {
+    "occurrence_key": "euskirchen:eisstock:2026-w49",
+    "title": "Eisstockschießen am Gardebrunnen",
+    "category": "outdoors",
+    "starts_at": "2026-12-05T14:00:00+01:00",
+    "closes_at": "2026-12-06T19:00:00+01:00",
+    "city": "Euskirchen",
+    "venue": "Platz am Gardebrunnen",
+    "price": null,
+    "description": "Zwei Eisstockbahnen in der Innenstadt. Freie Bahnzeiten beim Veranstalter prüfen.",
+    "source_url": "https://www.euskirchen.de/eisstockschiessen",
+    "rank": 9
+  },
+  {
+    "occurrence_key": "koeln:/leben-in-koeln/veranstaltungen/daten/41751/index.html:2026-12-06",
+    "title": "Adventsandacht mit Musik",
+    "category": "music",
+    "starts_at": "2026-12-06T15:00:00+01:00",
+    "city": "Köln",
+    "venue": "Tierpark Köln-Lindenthal",
+    "price": "Kostenlos",
+    "description": "Ein musikalischer Adventstermin im Tierpark.",
+    "source_url": "https://www.stadt-koeln.de/leben-in-koeln/veranstaltungen/daten/41751/index.html",
+    "rank": 10
+  },
+  {
+    "occurrence_key": "aachen:sternwarte:2026-12-05",
+    "title": "Himmelsbeobachtung in der Sternwarte",
+    "category": "outdoors",
+    "starts_at": "2026-12-05T21:00:00+01:00",
+    "city": "Aachen",
+    "venue": "Sternwarte",
+    "price": "7 €",
+    "description": "Öffentliche Führung und bei klarem Himmel ein Blick durchs Teleskop. Vorher reservieren.",
+    "source_url": "https://www.aachen-tourismus.de/aachen-entdecken/events/details/fuehrungen-durch-die-sternwarte/",
+    "rank": 11
+  },
+  {
+    "occurrence_key": "koeln:/leben-in-koeln/veranstaltungen/daten/41517/index.html:2026-12-04",
+    "title": "Urban Sketching",
+    "category": "making",
+    "starts_at": "2026-12-04T14:00:00+01:00",
+    "city": "Köln",
+    "venue": "Interim Zentralbibliothek",
+    "price": "Kostenlos",
+    "description": "Gemeinsam mit Stift und Skizzenbuch zeichnen.",
+    "source_url": "https://www.stadt-koeln.de/leben-in-koeln/veranstaltungen/daten/41517/index.html",
+    "rank": 12
+  },
+  {
+    "occurrence_key": "koeln:/leben-in-koeln/veranstaltungen/daten/39409/index.html:2026-12-05",
+    "title": "Literaturkreis Neubrück",
+    "category": "art",
+    "starts_at": "2026-12-05T11:00:00+01:00",
+    "city": "Köln",
+    "venue": "Stadtteilbibliothek Kalk",
+    "price": "Kostenlos",
+    "description": "In der Stadtteilbibliothek über Bücher sprechen.",
+    "source_url": "https://www.stadt-koeln.de/leben-in-koeln/veranstaltungen/daten/39409/index.html",
+    "rank": 13
+  },
+  {
+    "occurrence_key": "koeln:/leben-in-koeln/veranstaltungen/daten/41670/index.html:2026-12-05",
+    "title": "3D-Druck am Samstag",
+    "category": "making",
+    "starts_at": "2026-12-05T10:00:00+01:00",
+    "city": "Köln",
+    "venue": "Interim Zentralbibliothek",
+    "price": "Kostenlos",
+    "description": "3D-Druck im Makerspace der Zentralbibliothek kennenlernen.",
+    "source_url": "https://www.stadt-koeln.de/leben-in-koeln/veranstaltungen/daten/41670/index.html",
+    "rank": 14
+  },
+  {
+    "occurrence_key": "koeln:/leben-in-koeln/veranstaltungen/daten/41655/index.html:2026-12-06",
+    "title": "Weihnachtskonzert 1 Sounds of the Season des Sinfonischen BlasOrchesters Köln",
+    "category": "music",
+    "starts_at": "2026-12-06T17:00:00+01:00",
+    "city": "Köln",
+    "venue": "Katholische Kirche Sankt Adelheid",
+    "price": "Kostenlos",
+    "description": "Das Sinfonische BlasOrchester Köln spielt ein Weihnachtsprogramm.",
+    "source_url": "https://www.stadt-koeln.de/leben-in-koeln/veranstaltungen/daten/41655/index.html",
+    "rank": 15
+  },
+  {
+    "occurrence_key": "koeln:/leben-in-koeln/veranstaltungen/daten/41576/index.html:2026-12-04",
+    "title": "Craft Training",
+    "category": "making",
+    "starts_at": "2026-12-04T16:00:00+01:00",
+    "city": "Köln",
+    "venue": "Stadtteilbibliothek Rodenkirchen",
+    "price": "Kostenlos",
+    "description": "Ein offener Termin zum kreativen Arbeiten in der Stadtteilbibliothek.",
+    "source_url": "https://www.stadt-koeln.de/leben-in-koeln/veranstaltungen/daten/41576/index.html",
+    "rank": 16
+  },
+  {
+    "occurrence_key": "bonn:messages:2026-12-05",
+    "title": "Messages to the World: Vernissage",
+    "category": "art",
+    "starts_at": "2026-12-05T17:00:00+01:00",
+    "city": "Bonn",
+    "venue": "Galerie Brotfabrik",
+    "price": "Eintritt frei",
+    "description": "Vernissage einer Gruppenausstellung mit Programm.",
+    "source_url": "https://www.bonn.de/veranstaltungskalender/veranstaltungen/hauptkalender/extern/-Messages-to-the-world-Vernissage-Arts-four-love-und-47-Artists-in-der-Galerie-Brotfabrik-.php?loc=de",
+    "rank": 17
+  },
+  {
+    "occurrence_key": "koeln:/leben-in-koeln/veranstaltungen/daten/41561/index.html:2026-12-04",
+    "title": "Nippeser Strickmamsellcher",
+    "category": "making",
+    "starts_at": "2026-12-04T15:30:00+01:00",
+    "city": "Köln",
+    "venue": "Stadtteilbibliothek Nippes",
+    "price": "Kostenlos",
+    "description": "Strickzeug mitbringen und gemeinsam in der Bibliothek stricken.",
+    "source_url": "https://www.stadt-koeln.de/leben-in-koeln/veranstaltungen/daten/41561/index.html",
+    "rank": 18
+  },
+  {
+    "occurrence_key": "duesseldorf:benrath:2026-w49",
+    "title": "Weihnachtsmarkt am Schloss Benrath",
+    "category": "markets",
+    "starts_at": "2026-12-04T15:00:00+01:00",
+    "closes_at": "2026-12-06T19:00:00+01:00",
+    "city": "Düsseldorf",
+    "venue": "Schloss Benrath",
+    "price": "Eintritt frei",
+    "description": "Kunsthandwerk und heiße Getränke vor dem Schloss. Samstags und sonntags ab 12 Uhr.",
+    "source_url": "https://www.visitduesseldorf.de/event/weihnachtsmarkt-schloss-benrath-973244454a",
+    "rank": 19
+  },
+  {
+    "occurrence_key": "koeln:/leben-in-koeln/veranstaltungen/daten/40845/index.html:2026-12-05",
+    "title": "Vinyl-DJ-Workshop",
+    "category": "making",
+    "starts_at": "2026-12-05T11:00:00+01:00",
+    "city": "Köln",
+    "venue": "Stadtteilbibliothek Kalk",
+    "price": "Kostenlos",
+    "description": "Das Auflegen mit Schallplatten praktisch ausprobieren.",
+    "source_url": "https://www.stadt-koeln.de/leben-in-koeln/veranstaltungen/daten/40845/index.html",
+    "rank": 20
+  },
+  {
+    "occurrence_key": "duesseldorf:buecherweihnachtsmarkt:2026-12-05",
+    "title": "Bücherweihnachtsmarkt im FFT",
+    "category": "markets",
+    "starts_at": "2026-12-05T11:00:00+01:00",
+    "city": "Düsseldorf",
+    "venue": "FFT am Konrad-Adenauer-Platz",
+    "price": "Eintritt frei",
+    "description": "Bücher unabhängiger Verlage, Kunst und Gespräche mit den Menschen dahinter.",
+    "source_url": "https://www.visitduesseldorf.de/event/buecherweihnachtsmarkt-2026-literatur-kunst-vorweihnachtsstimmung-cbd00c9d02",
+    "rank": 21
+  },
+  {
+    "occurrence_key": "duesseldorf:malkasten:2026-w49",
+    "title": "Das kleine Format: Ritual und Routine",
+    "category": "art",
+    "starts_at": "2026-12-05T12:00:00+01:00",
+    "closes_at": "2026-12-06T18:00:00+01:00",
+    "city": "Düsseldorf",
+    "venue": "Künstlerverein Malkasten",
+    "price": null,
+    "description": "Kunst im kleinen Format, von Zeichnung bis Fotografie. Auch Sonntag 12 bis 18 Uhr.",
+    "source_url": "https://www.visitduesseldorf.de/event/das-kleine-format-2026-b2e37bad21",
+    "rank": 22
+  }
+]$events$::jsonb) as input(
+  occurrence_key text, title text, category text, starts_at timestamptz, closes_at timestamptz, city text, venue text,
+  price text, description text, source_url text, image_url text, rank integer
+)
+on conflict (occurrence_key) do nothing;
+commit;

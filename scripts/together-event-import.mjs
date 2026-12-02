@@ -30,11 +30,23 @@ const validUrl = value => {
 /** @param {unknown} value */
 const toDate = value => typeof value === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? Date.parse(value) : NaN;
 
-/** @param {Date} now */
-function sunday(now) {
-  const day = new Date(berlinDay.format(now) + 'T00:00:00Z');
-  day.setUTCDate(day.getUTCDate() + (7 - day.getUTCDay()) % 7);
-  return day.toISOString().slice(0,10);
+const berlinOffset = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Berlin', timeZoneName: 'longOffset' });
+
+/** @param {Date} now @param {boolean} nextWeek */
+function weekWindow(now, nextWeek) {
+  const day = new Date(berlinDay.format(now) + 'T12:00:00Z');
+  const nextMonday = (8 - day.getUTCDay()) % 7 || 7;
+  const monday = new Date(day);
+  monday.setUTCDate(day.getUTCDate() + nextMonday);
+  const end = new Date(monday);
+  if (nextWeek) end.setUTCDate(monday.getUTCDate() + 7);
+  /** @param {Date} date */
+  function midnight(date) {
+    // At a Monday midnight the offset is the same as at noon, including DST-transition weeks.
+    const offset = berlinOffset.formatToParts(date).find(part => part.type === 'timeZoneName')?.value.replace('GMT', '') || '+00:00';
+    return Date.parse(date.toISOString().slice(0,10) + 'T00:00:00' + offset);
+  }
+  return {start: nextWeek ? midnight(monday) : now.getTime(), end: midnight(end)};
 }
 
 /** @param {number} lat @param {number} lon */
@@ -48,10 +60,10 @@ function distanceFromDueren(lat, lon) {
 }
 
 /** @param {Candidate[]} candidates @param {Profile[]} profiles */
-export function prepareBatch(candidates, profiles, now = new Date()) {
+export function prepareBatch(candidates, profiles, now = new Date(), {nextWeek = false, clipAtSunday = false} = {}) {
   if (!Array.isArray(candidates) || candidates.length > 500) throw Error('Expected up to 500 candidate events.');
   if (!Array.isArray(profiles) || profiles.length !== 2) throw Error('The two Together preference profiles are not complete.');
-  const end = sunday(now);
+  const {start, end} = weekWindow(now, nextWeek);
   const eligible = [];
   for (const entry of candidates) {
     if (!entry || !text(entry.occurrence_key,400) || !text(entry.title,180) || !topics.has(entry.category)
@@ -68,7 +80,8 @@ export function prepareBatch(candidates, profiles, now = new Date()) {
       throw Error('A candidate has invalid event times. Existing cards are unchanged.');
     }
     const distance = distanceFromDueren(entry.latitude, entry.longitude);
-    if (closes <= now.getTime() || berlinDay.format(starts) > end || distance > 100) continue;
+    const alreadyOver = closes <= start && (!nextWeek || starts < start);
+    if (alreadyOver || starts >= end || distance > 100) continue;
     const description = norm(`${entry.title} ${entry.description}`);
     /** @param {string} tag */
     const hasTag = tag => entry.tags.some(candidate => norm(candidate) === norm(tag)) || description.includes(norm(tag));
@@ -78,7 +91,10 @@ export function prepareBatch(candidates, profiles, now = new Date()) {
     if (!acceptable) continue;
     const fit = profiles.reduce((score, profile) => score + profile.favorite_tags.filter(hasTag).length, 0);
     const { occurrence_key, title, category, starts_at, closes_at, city, venue, price, description: cardDescription, source_url, image_url } = entry;
-    eligible.push({ distance, fit, start: starts, card: { occurrence_key, title, category, starts_at, closes_at, city, venue, price, description: cardDescription, source_url, image_url } });
+    // End public multi-day cards just before Monday. A card from last week
+    // must not suppress the next weekly pool when the app opens.
+    const cardClose = clipAtSunday && closes >= end ? new Date(end - 1).toISOString() : closes_at;
+    eligible.push({ distance, fit, start: starts, card: { occurrence_key, title, category, starts_at, closes_at: cardClose, city, venue, price, description: cardDescription, source_url, image_url } });
   }
   eligible.sort((a,b) => b.fit - a.fit || a.distance - b.distance || a.start - b.start || a.card.occurrence_key.localeCompare(b.card.occurrence_key));
   const seenKeys = new Set();
@@ -115,12 +131,15 @@ commit;`;
 }
 
 async function run() {
-  const [, , mode, candidatePath] = process.argv;
+  const [, , mode, candidatePath, ...options] = process.argv;
   if (!['preview','import','public-pool'].includes(mode) || !candidatePath) throw Error('Usage: node scripts/together-event-import.mjs preview|import|public-pool <candidates.json>');
+  if (options.length && (mode !== 'public-pool' || options.length !== 1 || options[0] !== '--next-week')) {
+    throw Error('--next-week is available only for public-pool.');
+  }
   const candidates = JSON.parse(await readFile(candidatePath,'utf8'));
   if (mode === 'public-pool') {
     const open = {topics:[],favorite_tags:[],excluded_tags:[],budget_eur:null};
-    console.log(publicPoolMigration(prepareBatch(candidates,[open,open])));
+    console.log(publicPoolMigration(prepareBatch(candidates,[open,open],new Date(),{nextWeek:options.includes('--next-week'),clipAtSunday:true})));
     return;
   }
   const key = process.env.TOGETHER_EVENT_IMPORT_KEY;
