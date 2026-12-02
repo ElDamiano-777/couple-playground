@@ -1,5 +1,7 @@
 # Offers plan (agreed 16.11.2026)
 
+Update 02.12.2026: The owner confirmed written Bonial permission and requested the first Düren brochure for Lidl, REWE, Netto and EDEKA every Monday at 06:00 Europe/Berlin. The import selects food and drinks with a concrete, unconditional price; Lidl Plus and percentage-only promotions are excluded. Entries without an identifiable food category or fixed price are skipped. The earlier source decision below is historical.
+
 Status: V1 built 16.11.2026 (see "As built" at the end). Terms follow [GLOSSARY.md](../GLOSSARY.md) (Offer, Store, Brochure, Favorite match, Ingredient match, Stock-up hint, Price estimate).
 
 ## Product decisions (confirmed by the user)

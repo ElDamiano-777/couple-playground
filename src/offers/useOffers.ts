@@ -26,8 +26,8 @@ export type ImportRun = { store: StoreId; status: 'running' | 'ok' | 'failed'; s
 export type OfferMatch = FavoriteMatch<Offer, OfferFavorite>;
 export type ScreenshotOffer = { title: string; price_cents: number; brand?: string; quantity_text?: string; photo?: string | null };
 
-export const automaticStores: StoreId[] = ['kaufland', 'aldi_sued'];
-export const screenshotStores: StoreId[] = ['lidl', 'rewe', 'netto', 'edeka'];
+export const automaticStores: StoreId[] = ['kaufland', 'aldi_sued', 'lidl', 'rewe', 'netto', 'edeka'];
+export const screenshotStores: StoreId[] = [];
 // Each Store's current Düren Brochure for people to open; kaufDA expressly allows links.
 export const brochureLinks: Record<StoreId, string> = {
   kaufland: 'https://filiale.kaufland.de/angebote/uebersicht.html',
