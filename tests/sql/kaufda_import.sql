@@ -2,6 +2,7 @@
 create role anon; create role authenticated;
 create table public.offer_import_runs(id uuid primary key default gen_random_uuid(),store text not null constraint offer_import_runs_store_check check (store in ('kaufland','aldi_sued')),status text default 'running',error text default '',offer_count int default 0,started_at timestamptz default now(),finished_at timestamptz);
 create table public.offers(id uuid primary key default gen_random_uuid(),store text,origin text,household_id uuid,source_id text,title text,brand text,quantity_text text,price_cents int,regular_price_cents int,base_price_text text,category text,valid_from date,valid_to date,source_url text,created_by uuid,imported_at timestamptz default now());
+alter table public.offers add constraint offers_validity_old check (valid_to >= valid_from and valid_to - valid_from <= 31);
 create unique index offers_import_unique on public.offers(store,source_id,valid_from) where origin='import';
 create schema cron; create table cron.job(name text,schedule text,command text);
 create function cron.schedule(job_name text,schedule text,command text) returns bigint language sql as $$insert into cron.job values(job_name,schedule,command) returning 1::bigint$$;
@@ -38,3 +39,13 @@ select public.kaufda_process_import();
 insert into net._http_response select request_id,200,jsonb_build_object('contents',jsonb_build_array(jsonb_build_object('offers',jsonb_build_array(jsonb_build_object('content',jsonb_build_object('id','rewe-milk','products',jsonb_build_array(jsonb_build_object('name','Milk','categoryPaths',jsonb_build_array(jsonb_build_object('id','DE-104'))) ),'deals',jsonb_build_array(jsonb_build_object('type','SALES_PRICE','currencyCode','EUR','min',1.49,'max',1.49,'conditions',jsonb_build_array(jsonb_build_object('other','je')))),'publicationProfiles',jsonb_build_array(jsonb_build_object('validity',jsonb_build_object('startDate',now()::text,'endDate',(now()+interval '2 days')::text)))))))))::text,false,null from public.kaufda_import_queue where store='rewe' and stage='pages';
 select public.kaufda_process_import();
 do $$ begin if not exists(select 1 from public.offer_import_runs where store='rewe' and status='ok' and offer_count=1) or not exists(select 1 from public.offers where store='rewe' and price_cents=149) then raise exception 'successful import failed'; end if; end $$;
+
+\ir ../../supabase/migrations/20261202170000_kaufda_brochure_validity.sql
+do $$ begin if not exists(select 1 from public.kaufda_import_queue where store='lidl' and status='queued') then raise exception 'lidl retry missing'; end if; end $$;
+do $$ begin
+  begin
+    insert into public.offers(store,origin,source_id,title,price_cents,valid_from,valid_to)
+      values('lidl','screenshot','too-long','Milk',100,current_date,current_date+32);
+    raise exception 'Screenshot duration constraint did not reject an invalid offer';
+  exception when check_violation then null; end;
+end $$;
