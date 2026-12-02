@@ -123,3 +123,17 @@
 
 .shopping-store-group h3{margin:12px 0 6px;font-size:1.1rem}
 .shopping-store-group h4{margin:8px 0 4px;font-size:.85rem}
+
+.shopping-purchased-container{position:relative}
+.shopping-purchased-container .shopping-purchased>summary{padding-right:150px}
+.shopping-clear-purchased{position:absolute;top:8px;right:16px;display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:8px;background:transparent;color:#705b79;font-size:12px;font-weight:700}
+.shopping-clear-purchased svg{width:16px;height:16px;flex:none}
+.shopping-clear-dialog{width:min(350px,calc(100vw - 32px));margin:auto;padding:20px;border:1px solid #d5c4da;border-radius:20px;background:#fffaf5;color:#30273a;box-shadow:0 15px 55px #0008}
+.shopping-clear-dialog::backdrop{background:#0a0910b8}
+.shopping-clear-dialog h2{margin:0;font-size:19px;font-weight:700;line-height:1.35}
+.shopping-clear-dialog>div{display:flex;gap:8px;margin-top:18px}
+.shopping-clear-dialog button{flex:1;min-height:44px;border-radius:11px;background:#ede4ef;color:#533c60;font-weight:700}
+.shopping-clear-dialog button:last-child{background:#74519a;color:white}
+:root[data-theme="dark"] .shopping-clear-purchased{color:#c7bbd0}
+:root[data-theme="dark"] .shopping-clear-dialog{background:#26242d;border-color:#514958;color:#f7f5fa}
+:root[data-theme="dark"] .shopping-clear-dialog button:first-child{background:#3b3544;color:#eee7f2}

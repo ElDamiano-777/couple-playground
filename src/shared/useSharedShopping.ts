@@ -546,6 +546,20 @@ export function useSharedShopping() {
       if (currentUser.current === userId)
         setItems((previous) => previous.filter((row) => row.id !== item.id));
     });
+  const clearPurchased = () =>
+    perform(async () => {
+      if (!household || !navigator.onLine) throw new Error(`Offline`);
+      // Restrict the delete on the server as well as by household RLS. Items
+      // restored by a partner before this request runs remain untouched.
+      const result = await supabase.from(`shopping_items`).delete()
+        .eq(`household_id`, household).eq(`bought`, true).select(`id`);
+      if (result.error) throw result.error;
+      ++requestVersion.current;
+      if (currentUser.current === userId) {
+        const deleted = new Set((result.data ?? []).map(row => row.id));
+        setItems(previous => previous.filter(row => !deleted.has(row.id)));
+      }
+    });
   const signOut = () =>
     perform(async () => {
       const { error } = await supabase.auth.signOut({ scope: `local` });
@@ -638,6 +652,7 @@ export function useSharedShopping() {
     createInvite,
     add,
     markBought,
+    clearPurchased,
     remove,
     signOut,
     deleteAccount,

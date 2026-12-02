@@ -494,6 +494,12 @@ export function transport() {
           rows = [...added, ...rows];
           return reply(Array.isArray(data) ? added : added[0], 201);
         }
+        if (method === `DELETE` && url.searchParams.get(`bought`) === `eq.true`) {
+          if (url.searchParams.get(`household_id`) !== `eq.${homeFor(user)}`) return reply({ message: `Forbidden` }, 403);
+          const deleted = rows.filter(row => row.household_id === homeFor(user) && row.bought).map(row => ({ id: row.id }));
+          rows = rows.filter(row => row.household_id !== homeFor(user) || !row.bought);
+          return reply(deleted);
+        }
         const id = url.searchParams.get(`id`)?.replace(`eq.`, ``);
         const row = rows.find(
           (row) => row.id === id && row.household_id === homeFor(user),

@@ -5,7 +5,7 @@ import { safeOfferPhoto } from '../offers/offerThumbnail';
 import { offerWeek, type Offer } from '../offers/useOffers';
 import { Symbol } from '../ui/Symbol';
 import { ProductIllustration, petFoodIllustrationName } from './ProductIllustration';
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { euro, packPrice } from '../pricing/recipeCost';
 import type { ShoppingItem, SharedShoppingState } from "./useSharedShopping";
 import QuickAdd from "./QuickAdd";
@@ -34,6 +34,11 @@ export default function SharedShopping({
   const [detail, setDetail] = useState<ShoppingItem | null>(null);
   const [undoItem, setUndoItem] = useState<ShoppingItem | null>(null);
   const [purchasedOpen, setPurchasedOpen] = useState(false);
+  const [clearConfirm, setClearConfirm] = useState(false);
+  const clearDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (clearConfirm && clearDialog.current && !clearDialog.current.open) clearDialog.current.showModal();
+  }, [clearConfirm]);
   useEffect(() => {
     if (!undoItem) return;
     const timer = window.setTimeout(() => setUndoItem(null), 5000);
@@ -301,6 +306,7 @@ export default function SharedShopping({
             const visible = state.items.filter(item => (filter === null || item.category === filter) && (!query || `${item.name} ${item.notes}`.toLocaleLowerCase().includes(query)));
             const active = visible.filter(item => !item.bought);
             const purchased = visible.filter(item => item.bought);
+            const purchasedCount = state.items.filter(item => item.bought).length;
             const today = offerWeek().today;
             const prices = active.map(item => {
               const packs = item.purchase_plan?.packs;
@@ -345,8 +351,9 @@ export default function SharedShopping({
             }
             const sortedGroups = [...groups].sort(([a], [b]) => a === 'No store assigned' ? 1 : b === 'No store assigned' ? -1 : a.localeCompare(b, 'de'));
             return <><h2 className="shopping-list-heading">Shopping list <span>{active.length}</span></h2>{total > 0 && <p className="shopping-total">Estimated total: <strong>≈ {euro(total)}</strong>{unpriced ? ` · ${unpriced} without price` : ''}</p>}<section className="shopping-active-list" aria-label="Items to buy">{active.length ? sortedGroups.map(([store, sections]) => <div key={store} className="shopping-store-group"><h3>{store}</h3>{[...sections].sort(([a], [b]) => a.localeCompare(b, 'de')).map(([group, rows]) => <div key={group}><h4>{group}</h4>{rows}</div>)}</div>) : <p className="shopping-empty">{query ? 'No items match your search.' : 'Your shopping list is empty.'}</p>}</section>
-              {purchased.length > 0 && <details className="purchased-list shopping-purchased" open={purchasedOpen} onToggle={event => setPurchasedOpen(event.currentTarget.open)}><summary>Purchased ({purchased.length})</summary><div className="shopping-active-list">{purchased.map(item => row(item))}</div></details>}</>;
+              {purchasedCount > 0 && <div className="shopping-purchased-container"><details className="purchased-list shopping-purchased" open={purchasedOpen} onToggle={event => setPurchasedOpen(event.currentTarget.open)}><summary>Purchased ({purchasedCount})</summary><div className="shopping-active-list">{purchased.length ? purchased.map(item => row(item)) : <p className="shopping-empty">No purchased items in this view.</p>}</div></details><button type="button" className="shopping-clear-purchased" disabled={state.busy || !navigator.onLine} onClick={() => setClearConfirm(true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>Clear purchased</button></div>}</>;
           })()}
+          {clearConfirm && <dialog ref={clearDialog} className="shopping-clear-dialog" aria-labelledby="clear-purchased-title" onCancel={event => { event.preventDefault(); if (!state.busy) setClearConfirm(false); }}><h2 id="clear-purchased-title">Remove all {state.items.filter(item => item.bought).length} purchased {state.items.filter(item => item.bought).length === 1 ? 'item' : 'items'} from your shopping list?</h2>{state.error && <p className="error-message" role="alert">{state.error}</p>}<div><button type="button" autoFocus disabled={state.busy} onClick={() => setClearConfirm(false)}>Cancel</button><button type="button" disabled={state.busy || !state.items.some(item => item.bought)} onClick={() => { void state.clearPurchased().then(success => { if (success) { setUndoItem(null); setClearConfirm(false); } }); }}>Clear all</button></div></dialog>}
           {quickOpen && <QuickAdd category={filter ?? 'Home'} dashboard state={state} onClose={() => setQuickOpen(false)} />}
           {detail && <ShoppingItemDetail item={detail} photo={shoppingPhoto(detail, state.favoritePhotos, state.petFoodPhotos)} addedBy={detail.created_by === state.session.user.id ? 'You' : detail.created_by ? 'Your partner' : 'A former member'} onClose={() => setDetail(null)} onEdit={() => { state.startEdit(detail); setDetail(null); }} onDelete={() => { if (window.confirm(`Remove “${detail.name}” from your shared list?`)) void state.remove(detail).then(success => { if (success) setDetail(null); }); }} busy={state.busy} />}
           {state.edit && <div className="shopping-detail-overlay"><form className="shopping-detail-card shopping-edit" role="dialog" aria-modal="true" aria-labelledby="shopping-edit-title" onSubmit={event => { event.preventDefault(); void state.saveEdit(); }}><h2 id="shopping-edit-title">Edit item</h2>
