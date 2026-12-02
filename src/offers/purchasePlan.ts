@@ -126,13 +126,41 @@ function ingredientKey(value: string) {
   return ingredientKeys.get(normalized) ?? normalized;
 }
 
-export function offerMatchesIngredient(need: Need, offer: Offer) {
-  const risky = /alkohol|alcohol|spirituos|likör|liqueur|champagne|sherry|whisk(?:e)?y|vodka|wodka|(?:^|[\s-])rum(?:$|[\s-])/i;
-  if (isRestrictedOffer(offer.title, offer.brand) || isRestrictedOffer(need.name) || risky.test(`${offer.title} ${offer.brand} ${need.name}`)) return false;
+const riskyIngredient = /alkohol|alcohol|spirituos|likör|liqueur|champagne|sherry|whisk(?:e)?y|vodka|wodka|(?:^|[\s-])rum(?:$|[\s-])/i;
+
+function needKey(name: string) {
+  return isRestrictedOffer(name) || riskyIngredient.test(name) ? null : ingredientKey(name);
+}
+
+function ingredientOfferKey(offer: Offer) {
+  if (isRestrictedOffer(offer.title, offer.brand) || riskyIngredient.test(`${offer.title} ${offer.brand}`)) return null;
   const name = offerProductName(offer.title.replace(/^(?:dtsch|marokk|span|ital|niederl)\.\s+/i, '').replace(/\b\d+(?:[.,]\d+)?\s*%\s*fett\s*$/i, ''));
   const brand = offerProductName(offer.brand);
   const withoutBrand = brand && name.startsWith(brand + ' ') ? name.slice(brand.length + 1) : name;
-  return ingredientKey(need.name) === ingredientKey(withoutBrand);
+  return ingredientKey(withoutBrand);
+}
+
+export function offerMatchesIngredient(need: Need, offer: Offer) {
+  const key = needKey(need.name);
+  return key !== null && key === ingredientOfferKey(offer);
+}
+
+/** Index once for recipe discovery and preserve catalog order across aliases. */
+export function indexIngredientOffers(offers: Offer[]) {
+  const byIngredient = new Map<string, { offer: Offer; position: number }[]>();
+  offers.forEach((offer, position) => {
+    const key = ingredientOfferKey(offer);
+    if (key === null) return;
+    const matches = byIngredient.get(key);
+    if (matches) matches.push({ offer, position });
+    else byIngredient.set(key, [{ offer, position }]);
+  });
+  return (name: string, aliases: string[] = []) => {
+    const keys = new Set([name, ...aliases].map(needKey));
+    const matches = [...keys].flatMap(key => key === null ? [] : byIngredient.get(key) ?? []);
+    if (keys.size > 1) matches.sort((a, b) => a.position - b.position);
+    return matches.map(match => match.offer);
+  };
 }
 
 function packageAmount(text: string) {
@@ -143,9 +171,12 @@ function packageAmount(text: string) {
 export function cheapestPacks(need: Need, offers: Offer[], aliases: string[] = []): Pack[] {
   if (!need.amount) return [];
   const { value, unit } = need.amount;
+  const keys = new Set([need.name, ...aliases].map(needKey));
+  keys.delete(null);
+  if (!keys.size) return [];
   const choices = offers.flatMap(offer => {
     const amount = packageAmount(offer.quantity_text);
-    return amount?.unit === unit && (offerMatchesIngredient(need, offer) || aliases.some(name => offerMatchesIngredient({ ...need, name }, offer))) &&
+    return amount?.unit === unit && keys.has(ingredientOfferKey(offer)) &&
       !hasPriceCondition(offer) && offer.price_cents > 0
       ? [{ offer, size: Math.round(amount.value * 1000) }] : [];
   }).filter(choice => choice.size > 0);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import FamilyProfiles from './family/FamilyProfiles';
 import Pets from './family/Pets';
 import type { FamilyProfilesState } from './family/useFamilyProfiles';
@@ -50,6 +50,7 @@ export default function HouseholdPreview({ page, navigate, shopping, family, col
   onNotesDirty: (dirty: boolean) => void;
 }) {
   const offers = useOffers(shopping.session?.user.id, shopping.household, page === 'home' || page === 'shopping' || page === 'offers');
+  const recipes = useMemo(() => collections.entries.filter(entry => entry.kind === "recipe"), [collections.entries]);
   const loveNotes = usePartnerNotes(shopping.session?.user.id, shopping.household, page === 'folders' || page === 'partner-notes');
   const [dinnerToOpen, setDinnerToOpen] = useState<MealPlanItem | null>(null);
   const [dinnerToPlan, setDinnerToPlan] = useState<MealPlanItem | { day_index: number; meal_slot: MealSlot } | null>(null);
@@ -73,7 +74,7 @@ export default function HouseholdPreview({ page, navigate, shopping, family, col
   if (page === `date-events`) return <Events key={`${shopping.session?.user.id ?? ''}:${shopping.household ?? ''}`}
     ready={!!shopping.session && !!shopping.household} loading={!shopping.authReady || shopping.loading} signedIn={!!shopping.session} onBack={onBack} onSignIn={() => navigate('shopping')} />;
 
-  if (page === `offers`) return <Offers key={shopping.household ?? "public"} offers={offers} shopping={shopping} collections={collections} recipes={collections.entries.filter(entry => entry.kind === "recipe")} recipesLoading={!!shopping.household && collections.loading} meals={meals} onBack={onBack} backLabel={backLabel} />;
+  if (page === `offers`) return <Offers key={shopping.household ?? "public"} offers={offers} shopping={shopping} collections={collections} recipes={recipes} recipesLoading={!!shopping.household && collections.loading} meals={meals} onBack={onBack} backLabel={backLabel} />;
 
   if (page === `home`) return <Dashboard key={`${shopping.session?.user.id ?? 'guest'}:${shopping.household ?? ''}`} navigate={navigate} shopping={shopping} offers={offers} meals={meals} tasks={tasks} collections={collections} onShoppingCategory={onShoppingCategory} onDinner={meal => { setDinnerToOpen(meal); navigate('meals'); }} onPlan={meal => { setDinnerToPlan(meal); navigate('meals'); }} onTask={task => { setTaskToOpen(task); navigate('tasks'); }} onAddTask={() => { setAddTask(true); navigate('tasks'); }} />;
 
@@ -92,7 +93,7 @@ export default function HouseholdPreview({ page, navigate, shopping, family, col
       : page === `pets` ? <Pets onBack={onBack} backLabel={backLabel} key={`${family.userId}:${family.household}`} state={family} onSignIn={() => navigate(`shopping`)} />
       : page === `children` ? <FamilyProfiles state={family} fixedKind="child" onSignIn={() => navigate(`shopping`)} />
       : page === `recipes` ? <Recipes onBack={onBack} backLabel={backLabel} key={`${collections.userId}:${collections.household}`} state={collections} shopping={shopping} offers={offers.offers} sharedRecipe={sharedRecipe} onClearSharedRecipe={onClearSharedRecipe} onSignIn={() => navigate(`shopping`)} />
-      : page === `meals` ? <MealPlanner onBack={onBack} backLabel={backLabel} initialMeal={dinnerToOpen} initialPlan={dinnerToPlan} plan={meals} recipes={collections.entries.filter(entry => entry.kind === `recipe`)} shopping={shopping} offers={offers.offers} />
+      : page === `meals` ? <MealPlanner onBack={onBack} backLabel={backLabel} initialMeal={dinnerToOpen} initialPlan={dinnerToPlan} plan={meals} recipes={recipes} shopping={shopping} offers={offers.offers} />
       : page === `tasks` ? <Tasks state={tasks} viewer={viewer} initialTask={taskToOpen} initialAdd={addTask} />
       : page === `expenses` ? <Expenses userId={shopping.session?.user.id} household={shopping.household} viewer={viewer} />
       : page === `partner-notes` ? <PartnerNotes userId={shopping.session?.user.id} household={shopping.household} viewer={viewer} state={loveNotes} onBack={onBack} backLabel={backLabel} onDirty={onNotesDirty} />

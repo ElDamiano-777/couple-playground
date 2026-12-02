@@ -102,7 +102,7 @@ function RecipeForm({ draft, setField, busy, online, onSave, onClose, editing, e
 
 function RecipeImage({ recipe }: { recipe: FolderEntry }) {
   const photo = recipeImage(recipe);
-  return <span className="recipe-image">{photo ? <img src={photo} referrerPolicy="no-referrer" alt="" /> : <span aria-hidden="true"><Symbol name="recipe" /></span>}</span>;
+  return <span className="recipe-image">{photo ? <img src={photo} loading="lazy" decoding="async" referrerPolicy="no-referrer" alt="" /> : <span aria-hidden="true"><Symbol name="recipe" /></span>}</span>;
 }
 
 export default function Recipes({ state, shopping, offers, sharedRecipe, onClearSharedRecipe, onSignIn, onBack, backLabel }: { onBack: () => void; backLabel: string; state: FolderEntriesState; shopping: SharedShoppingState; offers: Offer[]; sharedRecipe: string | null; onClearSharedRecipe: () => void; onSignIn: () => void }) {

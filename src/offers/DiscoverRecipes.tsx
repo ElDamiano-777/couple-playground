@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Draft, FolderEntry } from '../collections/useFolderEntries';
 import type { MealPlanState } from '../meals/useMealPlan';
@@ -10,7 +10,7 @@ import { servingCount } from '../pricing/recipeCost';
 import { recipeSourceUrl } from '../collections/recipeImport';
 import { euro, storeNames } from '../../supabase/functions/_shared/offerMatching';
 import { discoverRecipes, togetherProvider, matchesRecipeIngredient, type DiscoveryRecipe } from './recipeProvider';
-import { hasPriceCondition, purchaseLine, recipeNeeds } from './purchasePlan';
+import { hasPriceCondition, indexIngredientOffers, purchaseLine, recipeNeeds } from './purchasePlan';
 import { offerWeek, type Offer } from './useOffers';
 
 type Result = Awaited<ReturnType<typeof discoverRecipes>>[number];
@@ -64,7 +64,7 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
   photoOpenRef.current = photoOpen;
   const abort = useRef<AbortController | null>(null);
   const today = offerWeek().today;
-  const activeOffers = offers.filter(offer => offer.valid_from <= today && offer.valid_to >= today && offer.price_cents > 0 && !hasPriceCondition(offer));
+  const activeOffers = useMemo(() => offers.filter(offer => offer.valid_from <= today && offer.valid_to >= today && offer.price_cents > 0 && !hasPriceCondition(offer)), [offers, today]);
   useEffect(() => {
     const controller = new AbortController(); abort.current = controller; setLoading(true); setError('');
     void discoverRecipes(offers, today, togetherProvider, controller.signal)
@@ -109,16 +109,20 @@ export default function DiscoverRecipes({ offers, shopping, meals, recipes, save
     setOpened(null);
     preview(needs.map(need => ({name:need.name,notes:need.text,selectedByUser:true,plan:purchaseLine(pricedNeed(need),activeOffers,today,recipe.aliases?.[need.name.toLowerCase()]).plan})));
   }
-  const savedResults: Result[] = recipes.map(entry => {
-    const catalog = catalogRecipeFor(entry);
-    const useCatalogTimes = !!catalog && (entry.preparation_minutes === null || entry.preparation_minutes === undefined || entry.preparation_minutes === catalog.prepMinutes + catalog.cookMinutes);
-    const item: DiscoveryRecipe = { id:`saved:${entry.id}`, title:entry.title, photo:recipeImage(entry), source:entry.recipe_source_url || '', providerUrl:'', ingredients:entry.recipe_ingredients || '', instructions:entry.recipe_instructions || '', category:'Dinner', servings:servingCount(entry.recipe_servings) ?? undefined, prepMinutes:useCatalogTimes ? catalog?.prepMinutes : entry.preparation_minutes ?? undefined, cookMinutes:useCatalogTimes ? catalog?.cookMinutes : undefined, mainIngredients:catalog?.ingredients.filter(i=>i.main).map(i=>i.name), review:catalog?.review, aliases:catalog ? Object.fromEntries(catalog.ingredients.map(i=>[i.name.toLowerCase(),i.aliases])) : undefined };
-    const itemNeeds = recipeNeeds({recipe_ingredients:item.ingredients,recipe_servings:entry.recipe_servings}, 2);
-    const alternatives = [...new Map(itemNeeds.flatMap(need => activeOffers.filter(offer => matchesRecipeIngredient(item,need,offer))).map(offer=>[offer.id,offer])).values()];
-    const matched = [...new Map(itemNeeds.flatMap(need => { const offer=alternatives.find(row=>matchesRecipeIngredient(item,need,row)); return offer ? [[offer.id,offer] as const] : []; })).values()];
-    const saving=matched.reduce((sum,offer)=>sum+(offer.regular_price_cents && offer.regular_price_cents>offer.price_cents ? offer.regular_price_cents-offer.price_cents : 0),0);
-    return {recipe:item,matched,alternatives,saving,mainMatches:0,discountedMainMatches:0};
-  });
+  const savedResults = useMemo<Result[]>(() => {
+    if (!recipes.length) return [];
+    const matchingOffers = indexIngredientOffers(activeOffers);
+    return recipes.map(entry => {
+      const catalog = catalogRecipeFor(entry);
+      const useCatalogTimes = !!catalog && (entry.preparation_minutes === null || entry.preparation_minutes === undefined || entry.preparation_minutes === catalog.prepMinutes + catalog.cookMinutes);
+      const item: DiscoveryRecipe = { id:`saved:${entry.id}`, title:entry.title, photo:recipeImage(entry), source:entry.recipe_source_url || '', providerUrl:'', ingredients:entry.recipe_ingredients || '', instructions:entry.recipe_instructions || '', category:'Dinner', servings:servingCount(entry.recipe_servings) ?? undefined, prepMinutes:useCatalogTimes ? catalog?.prepMinutes : entry.preparation_minutes ?? undefined, cookMinutes:useCatalogTimes ? catalog?.cookMinutes : undefined, mainIngredients:catalog?.ingredients.filter(i=>i.main).map(i=>i.name), review:catalog?.review, aliases:catalog ? Object.fromEntries(catalog.ingredients.map(i=>[i.name.toLowerCase(),i.aliases])) : undefined };
+      const itemNeeds = recipeNeeds({recipe_ingredients:item.ingredients,recipe_servings:entry.recipe_servings}, 2);
+      const alternatives = [...new Map(itemNeeds.flatMap(need => matchingOffers(need.name, item.aliases?.[need.name.toLowerCase()])).map(offer=>[offer.id,offer])).values()];
+      const matched = [...new Map(itemNeeds.flatMap(need => { const offer=alternatives.find(row=>matchesRecipeIngredient(item,need,row)); return offer ? [[offer.id,offer] as const] : []; })).values()];
+      const saving=matched.reduce((sum,offer)=>sum+(offer.regular_price_cents && offer.regular_price_cents>offer.price_cents ? offer.regular_price_cents-offer.price_cents : 0),0);
+      return {recipe:item,matched,alternatives,saving,mainMatches:0,discountedMainMatches:0};
+    });
+  }, [recipes, activeOffers]);
   const current = [...(results ?? []), ...savedResults].find(result => result.recipe.id === opened);
   const recipe = current?.recipe;
   const savedEntry = recipe?.id.startsWith('saved:') ? recipes.find(row => `saved:${row.id}` === recipe.id) : undefined;

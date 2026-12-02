@@ -26,6 +26,13 @@ export function offerProductName(value: string) {
 export function matchFavorites<O extends MatchableOffer, F extends MatchableFavorite>(offers: O[], favorites: F[], rejections: MatchRejection[] = []): FavoriteMatch<O, F>[] {
   const decisions = new Map(rejections.map(item => [`${item.favorite_id}\u0000${item.offer_key}`, item.confirmed ?? false]));
   const matches: FavoriteMatch<O, F>[] = [];
+  if (!favorites.length) return matches;
+  const products = offers.map(offer => {
+    const brand = offerProductName(offer.brand);
+    const full = offerProductName(offer.title);
+    const name = brand && full.startsWith(brand + ' ') ? full.slice(brand.length + 1) : full;
+    return { offer, brand, name, key: decisions.size ? offerKey(offer) : '' };
+  });
   for (const favorite of favorites) {
     const base = offerProductName(favorite.name);
     const brand = offerProductName(favorite.brand);
@@ -33,12 +40,9 @@ export function matchFavorites<O extends MatchableOffer, F extends MatchableFavo
     // Category labels are not product identities and produce misleading matches.
     if (!base || /^(?:food|lebensmittel|obst|gemüse|fruit|vegetables|fleisch|meat|käse|cheese|drinks|getränke|dairy|molkerei|snacks)$/.test(base)) continue;
     const expected = flavor && !base.endsWith(' ' + flavor) ? `${base} ${flavor}` : base;
-    for (const offer of offers) {
-      const decision = decisions.get(`${favorite.id}\u0000${offerKey(offer)}`);
+    for (const { offer, brand: offeredBrand, name, key } of products) {
+      const decision = decisions.size ? decisions.get(`${favorite.id}\u0000${key}`) : undefined;
       if (decision === false) continue;
-      const offeredBrand = offerProductName(offer.brand);
-      const full = offerProductName(offer.title);
-      const name = offeredBrand && full.startsWith(offeredBrand + ' ') ? full.slice(offeredBrand.length + 1) : full;
       const exact = name === expected;
       const sameBase = name === base || (!!flavor && name.startsWith(base + ' ') && !/\b(?:oder|verschiedene)\b/.test(name));
       if (!decision && !exact && !sameBase) continue;

@@ -38,6 +38,8 @@ export const brochureLinks: Record<StoreId, string> = {
   edeka: 'https://www.kaufda.de/Dueren/EDEKA/p-r107',
 };
 
+const noOffers: Offer[] = [];
+const offerDateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
 const columns = 'id,store,source_id,origin,household_id,title,brand,quantity_text,price_cents,regular_price_cents,base_price_text,category,valid_from,valid_to';
 
 export function isoDate(date: Date) {
@@ -45,7 +47,7 @@ export function isoDate(date: Date) {
 }
 /** Retail promotions use the calendar date in Germany, regardless of device timezone. */
 export function offerWeek(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const parts = offerDateFormat.formatToParts(now);
   const value = (type: string) => parts.find(part => part.type === type)?.value ?? '';
   const today = `${value('year')}-${value('month')}-${value('day')}`;
   const date = new Date(`${today}T12:00:00Z`);
@@ -141,7 +143,7 @@ export function useOffers(userId: string | undefined, household: string | null, 
 
   const inScope = loadedScope.current === scope;
   const today = offerWeek().today;
-  const activeRows = rows.filter(row => row.valid_from <= today && row.valid_to >= today);
+  const activeRows = useMemo(() => inScope ? rows.filter(row => row.valid_from <= today && row.valid_to >= today) : noOffers, [inScope, rows, today]);
   const allMatches = useMemo(() => inScope ? matchFavorites(rows, favorites.filter(favorite => favorite.category !== 'Pets'), rejections) : [], [inScope, rows, favorites, rejections]);
   const matches = allMatches.filter(match => match.offer.valid_from <= today && match.offer.valid_to >= today);
   // Latest finished or running import per automatic Store.
@@ -193,6 +195,6 @@ export function useOffers(userId: string | undefined, household: string | null, 
     return true;
   });
 
-  return { offers: inScope ? activeRows : [], allOffers: inScope ? rows : [], allMatches, lastSuccess, favorites: inScope ? favorites : [], matches, latestRun, loading: loading && !loaded, loaded, busy, error, reload: load, saveFavorite, decideMatch, saveScreenshotOffers, removeOffer };
+  return { offers: activeRows, allOffers: inScope ? rows : noOffers, allMatches, lastSuccess, favorites: inScope ? favorites : [], matches, latestRun, loading: loading && !loaded, loaded, busy, error, reload: load, saveFavorite, decideMatch, saveScreenshotOffers, removeOffer };
 }
 export type OffersState = ReturnType<typeof useOffers>;

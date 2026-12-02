@@ -335,10 +335,15 @@ export default function SharedShopping({
                 const sections = groups.get(label)!;
                 if (!sections.has(group)) sections.set(group, []);
                 const current = plan?.packs ?? [];
-                const consistentProduct = current.every(pack => productKey(pack.title) === productKey(current[0].title) && productKey(pack.brand) === productKey(current[0].brand));
-                const suitable = offers.filter(offer => offer.valid_to >= today && (!consistentProduct || current.every(pack => productKey(pack.brand) === productKey(offer.brand) && productKey(pack.title) === productKey(offer.title))));
-                const alternative = plan?.need && current.length && store === current[0].store
-                  ? cheapestPacks({ name: item.name, amount: plan.need, text: '' }, suitable) : [];
+                let alternative: Pack[] = [];
+                if (plan?.need && current.length && store === current[0].store) {
+                  const title = productKey(current[0].title);
+                  const brand = productKey(current[0].brand);
+                  const consistentProduct = current.every(pack => productKey(pack.title) === title && productKey(pack.brand) === brand);
+                  const suitable = offers.filter(offer => offer.valid_to >= today && (!consistentProduct ||
+                    (productKey(offer.brand) === brand && productKey(offer.title) === title)));
+                  alternative = cheapestPacks({ name: item.name, amount: plan.need, text: '' }, suitable);
+                }
                 const cheaper = alternative.length > 0 && packTotal(alternative) < packTotal(current) &&
                   (new Set(alternative.map(pack => pack.store)).size !== stores.size || alternative.some(pack => !stores.has(pack.store)));
                 sections.get(group)!.push(<div key={item.id}>{row(item, packs)}
