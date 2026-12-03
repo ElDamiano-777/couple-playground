@@ -1,3 +1,4 @@
+import { safeOfferPhoto } from './offerThumbnail';
 import { foodGroup, isRestrictedOffer } from '../../supabase/functions/_shared/foodOffers';
 import { euro, offerProductName, storeNames, type StoreId } from '../../supabase/functions/_shared/offerMatching';
 import { ingredientDetails } from '../collections/recipeDetails';
@@ -87,7 +88,7 @@ export const hasPriceCondition = (offer: Offer) => conditional.test(`${offer.tit
 export function offerPack(offer: Offer, count = 1): Pack {
   return {
     store: offer.store, offerId: offer.id, title: offer.title, brand: offer.brand, quantity: offer.quantity_text, count,
-    price: offer.price_cents, regular: offer.regular_price_cents ?? undefined, photoUrl: offer.origin === 'import' ? offer.photo ?? undefined : undefined, from: offer.valid_from, to: offer.valid_to, group: offer.category,
+    price: offer.price_cents, regular: offer.regular_price_cents ?? undefined, photoUrl: offer.origin === 'import' ? safeOfferPhoto(offer.photo ?? undefined) ?? undefined : undefined, from: offer.valid_from, to: offer.valid_to, group: offer.category,
   };
 }
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ProductIllustration, productIllustrationKind } from '../shared/ProductIllustration';
 import type { FolderEntry } from '../collections/useFolderEntries';
 import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
-import { offerThumbnail } from './offerThumbnail';
+import { displayOfferPhoto, offerThumbnail } from './offerThumbnail';
 import type { MealPlanState } from '../meals/useMealPlan';
 import PurchasePreview from './PurchasePreview';
 import DiscoverRecipes from './DiscoverRecipes';
@@ -31,7 +31,7 @@ const sameText = (a: string, b: string) => a.trim().toLocaleLowerCase('de-DE') =
 
 function OfferArt({ offer }: { offer: Offer }) {
   const [failedPhotos, setFailedPhotos] = useState<string[]>([]);
-  const original = offer.photo || null;
+  const original = displayOfferPhoto(offer.photo);
   const larger = original?.replace(/^(https:\/\/dm\.emea\.cms\.aldi\.cx\/is\/image\/aldiprodeu\/product\/jpg\/scaleWidth\/)232\//, (_, prefix: string) => `${prefix}464/`);
   const source = larger && !failedPhotos.includes(larger) ? larger : original && !failedPhotos.includes(original) ? original : null;
   const fallback: Record<string, string> = { 'Fruit & Vegetables': 'vegetables', 'Meat & Poultry': 'meat', 'Fish & Seafood': 'fish', 'Dairy & Eggs': 'milk', Bakery: 'bread', Pantry: 'pasta', 'Sweets & Snacks': 'snacks', 'Ice Cream & Frozen Food': 'ice', 'Ready Meals': 'food', 'Non-alcoholic Drinks': 'water', 'Coffee & Tea': 'coffee', 'Household Supplies': 'cleaning spray', 'Pet Products': 'pet food' };

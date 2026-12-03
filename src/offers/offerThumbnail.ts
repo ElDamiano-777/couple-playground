@@ -24,9 +24,26 @@ export async function offerThumbnail(file: File) {
   }
 }
 
+// Only change after written permission for Bonial product-image display is confirmed.
+const BONIAL_IMAGES_ENABLED = false;
+const bonialProductImage = /^https:\/\/content-media\.bonial\.biz\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jpg$/;
+
+/** Prevent unapproved Bonial images from being displayed or copied into purchase plans. */
+export function displayOfferPhoto(value: string | null | undefined) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.hostname === 'content-media.bonial.biz' || url.hostname.endsWith('.bonial.biz')) {
+      return BONIAL_IMAGES_ENABLED && bonialProductImage.test(value) ? value : null;
+    }
+  } catch { /* Existing screenshot data URLs are intentionally supported. */ }
+  return value;
+}
+
 /** A saved purchase can retain one of the public retailer URLs after an offer expires. */
 export function safeOfferPhoto(value: string | undefined) {
   if (!value) return null;
-  if (/^https:\/\/(?:kaufland\.media\.schwarz\/is\/image\/schwarz\/|dm\.emea\.cms\.aldi\.cx\/is\/image\/aldiprodeu\/product\/)/.test(value)) return value;
+  if (BONIAL_IMAGES_ENABLED && bonialProductImage.test(value)) return value;
+  if (/^https:\/\/kaufland\.media\.schwarz\/is\/image\/schwarz\/[A-Za-z0-9_-]+\?[A-Za-z0-9+/=]+$/.test(value) || /^https:\/\/dm\.emea\.cms\.aldi\.cx\/is\/image\/aldiprodeu\/product\/[^"?#\s]+$/.test(value)) return value;
   return null;
 }

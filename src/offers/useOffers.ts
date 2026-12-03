@@ -1,3 +1,4 @@
+import { safeOfferPhoto } from './offerThumbnail';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { classifyOffer, foodGroup, isRestrictedOffer } from '../../supabase/functions/_shared/foodOffers';
 import { supabase } from '../shared/client';
@@ -159,7 +160,7 @@ export function useOffers(userId: string | undefined, household: string | null, 
   }
 
   const saveFavorite = (offer: Offer) => mutate(async () => {
-    const result = await supabase.from('shopping_favorites').insert({ household_id: household, category: 'Home', name: offer.title.slice(0, 200), brand: offer.brand.slice(0, 150), quantity: offer.quantity_text.slice(0, 150) }).select('id,name,brand,quantity,size,flavor,category').single();
+    const result = await supabase.from('shopping_favorites').insert({ household_id: household, category: 'Home', name: offer.title.slice(0, 200), brand: offer.brand.slice(0, 150), quantity: offer.quantity_text.slice(0, 150), photo: safeOfferPhoto(offer.photo ?? undefined) }).select('id,name,brand,quantity,size,flavor,category').single();
     if (result.error || !result.data) { setError(result.error?.code === '23505' ? 'This product is already in your favorites.' : 'Could not save the favorite. Please try again.'); return false; }
     if (current.current !== scope) return false;
     setFavorites(previous => [...previous, result.data as OfferFavorite]);

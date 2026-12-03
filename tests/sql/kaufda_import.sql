@@ -49,3 +49,53 @@ do $$ begin
     raise exception 'Screenshot duration constraint did not reject an invalid offer';
   exception when check_violation then null; end;
 end $$;
+
+-- The real photo constraint is installed by an earlier migration, outside this minimal fixture.
+create table public.shopping_favorites(photo text constraint shopping_favorites_photo_check check (photo is null));
+alter table public.offers add column photo text;
+alter table public.offers add constraint offers_photo_is_thumbnail check (photo is null);
+\ir ../../supabase/migrations/20261203120000_kaufda_product_photos.sql
+
+do $$
+declare
+  url text := 'https://content-media.bonial.biz/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002.jpg';
+  single jsonb; multiple jsonb;
+begin
+  single := jsonb_build_object('products',jsonb_build_array(jsonb_build_object('name','Milk','images',jsonb_build_array(jsonb_build_object('url',url)))));
+  multiple := jsonb_build_object('products',jsonb_build_array(single #> '{products,0}', single #> '{products,0}'));
+  if public.kaufda_product_image(single) <> url then raise exception 'valid product image rejected'; end if;
+  if public.kaufda_product_image(multiple) is not null then raise exception 'ambiguous product accepted'; end if;
+  if public.kaufda_product_image(jsonb_set(single,'{products,0,images,0,url}',to_jsonb(url || '?variant=1'))) is not null then raise exception 'query URL accepted'; end if;
+  if public.kaufda_product_image(jsonb_set(single,'{products,0,images,0,url}',to_jsonb(replace(url,'content-media.bonial.biz','evil.example')))) is not null then raise exception 'unapproved host accepted'; end if;
+  if public.kaufda_product_image(jsonb_build_object('image',url,'products',jsonb_build_array(jsonb_build_object('name','Milk')))) is not null then raise exception 'brochure crop accepted'; end if;
+  if public.kaufda_image_publication_allowed() then raise exception 'unconfirmed image permission enabled'; end if;
+  begin
+    insert into public.offers(store,origin,source_id,title,price_cents,valid_from,valid_to,photo)
+      values ('rewe','import','photo-test','Milk',100,current_date,current_date,url);
+    raise exception 'disabled image was published';
+  exception when check_violation then null; end;
+end $$;
+
+-- Exercise the future enabled path only in this disposable test database.
+begin;
+create or replace function public.kaufda_image_publication_allowed() returns boolean language sql immutable as $$ select true $$;
+do $$
+declare
+  url text := 'https://content-media.bonial.biz/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002.jpg';
+  item jsonb; payload jsonb; q public.kaufda_import_queue; s text;
+begin
+  foreach s in array array['lidl','rewe'] loop
+    q.store := s; q.brochure_id := '00000000-0000-4000-8000-000000000002';
+    item := jsonb_build_object('id','synthetic', 'products',jsonb_build_array(jsonb_build_object('name','Milk','brandName','Farm','description',jsonb_build_array(jsonb_build_object('paragraph','1 l')), 'categoryPaths',jsonb_build_array(jsonb_build_object('id','DE-104')), 'images',jsonb_build_array(jsonb_build_object('url',url)))), 'deals',jsonb_build_array(jsonb_build_object('type','SALES_PRICE','currencyCode','EUR','min',1.49,'max',1.49,'conditions','[]'::jsonb)), 'publicationProfiles',jsonb_build_array(jsonb_build_object('validity',jsonb_build_object('startDate',now()::text,'endDate',(now()+interval '2 days')::text))));
+    payload := jsonb_build_object('contents',jsonb_build_array(jsonb_build_object('offers',jsonb_build_array(jsonb_build_object('content',item)))));
+    perform public.kaufda_parse_pages(payload::text,q);
+    if not exists(select 1 from public.offers where store=s and source_id='synthetic' and photo=url) then raise exception 'image insertion failed for %',s; end if;
+    update public.offers set photo=null where store=s and source_id='synthetic';
+    perform public.kaufda_parse_pages(payload::text,q);
+    if not exists(select 1 from public.offers where store=s and source_id='synthetic' and photo=url) then raise exception 'safe image backfill failed for %',s; end if;
+    update public.offers set photo=null, quantity_text='different variant' where store=s and source_id='synthetic';
+    perform public.kaufda_parse_pages(payload::text,q);
+    if exists(select 1 from public.offers where store=s and source_id='synthetic' and photo is not null) then raise exception 'different variant backfilled'; end if;
+  end loop;
+end $$;
+rollback;
