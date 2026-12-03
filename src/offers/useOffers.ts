@@ -160,7 +160,11 @@ export function useOffers(userId: string | undefined, household: string | null, 
   }
 
   const saveFavorite = (offer: Offer) => mutate(async () => {
-    const result = await supabase.from('shopping_favorites').insert({ household_id: household, category: 'Home', name: offer.title.slice(0, 200), brand: offer.brand.slice(0, 150), quantity: offer.quantity_text.slice(0, 150), photo: safeOfferPhoto(offer.photo ?? undefined) }).select('id,name,brand,quantity,size,flavor,category').single();
+    const draft = { household_id: household, category: 'Home', name: offer.title.slice(0, 200), brand: offer.brand.slice(0, 150), quantity: offer.quantity_text.slice(0, 150) };
+    const photo = safeOfferPhoto(offer.photo ?? undefined);
+    let result = await supabase.from('shopping_favorites').insert({ ...draft, photo }).select('id,name,brand,quantity,size,flavor,category').single();
+    // Keep favorites usable if the database migration has not yet reached this deployment.
+    if (photo && result.error?.code === '23514') result = await supabase.from('shopping_favorites').insert(draft).select('id,name,brand,quantity,size,flavor,category').single();
     if (result.error || !result.data) { setError(result.error?.code === '23505' ? 'This product is already in your favorites.' : 'Could not save the favorite. Please try again.'); return false; }
     if (current.current !== scope) return false;
     setFavorites(previous => [...previous, result.data as OfferFavorite]);
