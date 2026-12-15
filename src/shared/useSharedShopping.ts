@@ -48,6 +48,8 @@ function friendlyError(error: unknown): string {
     /Error sending confirmation email/i.test(text)
   )
     return `Your confirmation email couldn’t be sent. Please ask Damian to finish email delivery, then try again.`;
+  if ((error as { status?: number })?.status === 402 && /exceed_egress_quota/i.test(text))
+    return `Together’s shared service is temporarily unavailable because its data allowance has been reached. Please try again after the account owner restores access.`;
   if (text === `Recipe shopping list changed`) return `Your shopping list changed. Review the updated items and try again.`;
   if (text === `Recipe shopping incomplete`) return `Some changes may have been saved. Review the list before trying again.`;
   if (text === `Pet food details are too long`) return `This pet food has too many details to add. Please shorten its notes first.`;

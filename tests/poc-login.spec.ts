@@ -113,3 +113,20 @@ test(`wrong passwords and unknown usernames never unlock the shared list`, async
   await page.getByRole(`button`, { name: `Add purchase`, exact: true }).click();
   await expect(page.getByLabel(`What do we need?`)).toBeVisible();
 });
+
+
+test(`a backend quota restriction is not presented as a connection or password problem`, async ({ page, context }) => {
+  await transport().attach(context);
+  await page.route(`**/auth/v1/token**`, route => route.fulfill({
+    status: 402,
+    contentType: `application/json`,
+    headers: { 'Access-Control-Allow-Origin': `*` },
+    body: JSON.stringify({ message: `Service for this project is restricted due to the following violations: exceed_egress_quota.` }),
+  }));
+  await page.goto(`./`);
+  await page.getByRole(`button`, { name: `Masha`, exact: true }).click();
+  await page.getByLabel(`Password`, { exact: true }).fill(pocPassword);
+  await page.getByRole(`button`, { name: `Sign in`, exact: true }).click();
+  await expect(page.getByRole(`alert`)).toContainText(`data allowance has been reached`);
+  await expect(page.getByLabel(`Password`, { exact: true })).toHaveValue(pocPassword);
+});
