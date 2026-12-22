@@ -89,3 +89,14 @@
 .home-dashboard .us-shopping-shortcuts { margin: 4px 0 0; }
 :root[data-theme="dark"] .home-dashboard .us-shopping, :root[data-theme="dark"] .home-dashboard .us-shopping.dashboard-active { background: #202923; border-color: #34463b; }
 :root[data-theme="dark"] .home-dashboard .us-shopping-item { background: #1d2722; border-color: #33433a; }
+
+.today-date { margin: -2px 0 14px; font-size: 14px; }
+.today-dashboard .dashboard-sections { gap: 10px; }
+.today-dashboard .home-empty { margin: 7px 0 0; font-size: 14px; }
+.today-appointments, .today-tasks { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 5px; }
+.today-tasks li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; }
+.today-tasks input { width: 24px; height: 24px; justify-self: center; margin: 0; cursor: pointer; }
+.today-dashboard .home-task { min-height: 44px; width: 100%; text-align: left; }
+.today-appointments .home-task { display: grid; grid-template-columns: minmax(65px, auto) minmax(0, 1fr); align-items: center; gap: 9px; }
+.today-appointments .home-task > span { font-size: 13px; font-variant-numeric: tabular-nums; }
+.today-shopping .home-shortcut-copy { min-width: 0; }

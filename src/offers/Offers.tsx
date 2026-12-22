@@ -1,12 +1,8 @@
 import { useState } from 'react';
 import { ProductIllustration, productIllustrationKind } from '../shared/ProductIllustration';
-import type { FolderEntry } from '../collections/useFolderEntries';
 import { foodGroup } from '../../supabase/functions/_shared/foodOffers';
 import { displayOfferPhoto, offerThumbnail } from './offerThumbnail';
-import type { MealPlanState } from '../meals/useMealPlan';
 import PurchasePreview from './PurchasePreview';
-import DiscoverRecipes from './DiscoverRecipes';
-import type { FolderEntriesState } from '../collections/useFolderEntries';
 import { hasPriceCondition, offerPack, parseAmount, productKey } from './purchasePlan';
 import type { PurchaseChange, SharedShoppingState } from '../shared/useSharedShopping';
 import { euro, storeNames, type StoreId } from '../../supabase/functions/_shared/offerMatching';
@@ -159,7 +155,13 @@ const categoryIcons: Record<string, string> = {
 const discount = (offer: Offer) => offer.regular_price_cents && offer.regular_price_cents > offer.price_cents && !hasPriceCondition(offer)
   ? (offer.regular_price_cents - offer.price_cents) / offer.regular_price_cents : null;
 
-export default function Offers({ offers, shopping, collections, recipes, recipesLoading, meals, onBack, backLabel }: { offers: OffersState; shopping: SharedShoppingState; collections: FolderEntriesState; recipes: FolderEntry[]; recipesLoading: boolean; meals: MealPlanState; onBack: () => void; backLabel: string }) {
+export default function Offers({ offers, shopping, onBack, backLabel, onDiscover }: {
+  offers: OffersState;
+  shopping: SharedShoppingState;
+  onBack: () => void;
+  backLabel: string;
+  onDiscover: () => void;
+}) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [purchase, setPurchase] = useState<PurchaseChange[] | null>(null);
   const [showFavorites, setShowFavorites] = useState(false);
@@ -196,7 +198,7 @@ export default function Offers({ offers, shopping, collections, recipes, recipes
   const renderCard = (offer: Offer, key = offer.id, match = byOffer.get(offer.id)) => <OfferCard key={key} offer={offer} offers={offers} shopping={shopping} match={match} preview={setPurchase} />;
   return <section className="preview-page offers-page">
     <button className="text-action navigation-back" onClick={onBack}>← {backLabel}</button>
-    <p className="eyebrow">Düren · Germany</p><h1>Offers<span>.</span></h1>
+    <p className="eyebrow">Düren · Germany</p><h1 lang="de">Angebote<span>.</span></h1>
     {(offers.error || shopping.error) && <p className="feedback error-message" role="alert">{offers.error || shopping.error}</p>}
     {shopping.notice && <p className="feedback" role="status">{shopping.notice}</p>}
     {automaticStores.filter(id => offers.latestRun[id]?.status === 'failed').map(id => <p className="notice" key={id}>{storeNames[id]} offers could not be updated. Please check the brochure.</p>)}
@@ -223,32 +225,19 @@ export default function Offers({ offers, shopping, collections, recipes, recipes
       {list.length ? <div className={layout === 'grid' ? 'offer-product-grid' : 'offer-product-list'}>{list.slice(0, shown).map(offer => renderCard(offer))}</div> : <p className="home-empty">No offers match these filters.</p>}
       {list.length > shown && <button type="button" className="offer-more" onClick={() => setShown(value => value + pageSize)}>Show more ({list.length - shown})</button>}
     </section>
-    <DiscoverRecipes offers={offers.offers} shopping={shopping} meals={meals} recipes={recipes} save={collections.addDiscoveredRecipe} preview={setPurchase} />
+    <button type="button" className="text-action" lang="de" onClick={onDiscover}>Rezepte zu den Angeboten entdecken</button>
     <details className="offer-catalog"><summary>Brochures and import tools</summary>{stores.map(id => <div className="offer-brochure" key={id}><strong>{storeNames[id]}</strong><a href={brochureLinks[id]} target="_blank" rel="noreferrer">Open brochure ↗</a>{shopping.household && <button type="button" onClick={() => setImporting(id)}>Add screenshot</button>}</div>)}</details>
     {purchase && <PurchasePreview entries={purchase} shopping={shopping} close={() => setPurchase(null)} />}
     {importing && <ScreenshotImport store={importing} offers={offers} onClose={() => setImporting(null)} />}
   </section>;
 }
 
-/** Top of the Shopping page: hidden until offers exist. */
 export function OffersStrip({ offers, onOpen }: { offers: OffersState; onOpen: () => void }) {
-  if (!offers.offers.length) return null;
   const favorites = new Set(offers.matches.filter(match => match.confidence === 'sure').map(match => match.favorite.id)).size;
   const storesWithOffers = new Set(offers.offers.map(offer => offer.store)).size;
-  return <button type="button" className="offers-strip" onClick={onOpen}>
+  return <button type="button" className="offers-strip" lang="de" onClick={onOpen}>
     <span className="offers-strip-badge" aria-hidden="true">%</span>
-    <span className="offers-strip-copy"><strong>This week’s offers</strong><small>{storesWithOffers} {storesWithOffers === 1 ? 'store' : 'stores'}{favorites ? ` · ${favorites} ${favorites === 1 ? 'favorite' : 'favorites'} on offer` : ` · ${offers.offers.length} offers`}</small></span>
+    <span className="offers-strip-copy"><strong>Angebote</strong>{storesWithOffers > 0 && <small>{offers.offers.length} Angebote{favorites > 0 && ` · ${favorites} ${favorites === 1 ? 'Favorit' : 'Favoriten'}`}</small>}</span>
     <span className="home-arrow" aria-hidden="true">›</span>
   </button>;
-}
-
-/** Home card: only rendered when a saved Favorite is on Offer. */
-export function HomeOffersCard({ offers, onOpen }: { offers: OffersState; onOpen: () => void }) {
-  const sure = offers.matches.filter(match => match.confidence === 'sure');
-  const best = sure.filter((match, index) => sure.findIndex(other => other.favorite.id === match.favorite.id) === index);
-  if (!best.length) return null;
-  return <section className="dashboard-card dashboard-active home-offers" aria-labelledby="home-offers-title">
-    <div className="home-card-header"><h2 id="home-offers-title"><span className="dashboard-icon offers-icon" aria-hidden="true">%</span>{best.length} {best.length === 1 ? 'favorite' : 'favorites'} on offer</h2><button className="home-view-all" onClick={onOpen}>View all</button></div>
-    <div className="home-offer-list">{best.slice(0, 2).map(match => <button type="button" className="home-offer" key={match.favorite.id} onClick={onOpen}><span><strong>{match.offer.title}</strong><small>{storeNames[match.offer.store]} · {validity(match.offer)}</small></span><b>{euro(match.offer.price_cents)}</b></button>)}</div>
-  </section>;
 }

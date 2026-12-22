@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import config from '../app.config.json';
-import HouseholdPreview, { Symbol, type HouseholdPage } from './HouseholdPreview';
+import HouseholdPreview, { isHouseholdPage, type HouseholdPage } from './HouseholdPreview';
+import { Symbol } from './ui/Symbol';
 import { readNotes, saveNotes, type Note } from './storage';
-import { useSharedShopping, type ShoppingItem } from './shared/useSharedShopping';
+import { useSharedShopping } from './shared/useSharedShopping';
 import { useFamilyProfiles } from './family/useFamilyProfiles';
 import { useFolderEntries } from './collections/useFolderEntries';
 import { extractSharedUrl } from './collections/recipeImport';
@@ -13,7 +14,33 @@ import Settings from './settings/Settings';
 import LayoutDiagnostics from './ui/LayoutDiagnostics';
 import { applyTheme, readTheme, saveTheme, type Theme } from './theme';
 
-type Page = HouseholdPage | `notes` | `more` | `welcome` | `search` | `settings`;
+type Page = HouseholdPage | `notes` | `welcome` | `search` | `settings`;
+const tabs = [
+  { id: 'home', icon: 'home', label: 'Heute' },
+  { id: 'shopping', icon: 'shopping', label: 'Einkauf' },
+  { id: 'folders', icon: 'heart', label: 'Wir' },
+  { id: 'recipes', icon: 'recipe', label: 'Rezepte' },
+  { id: 'calendar', icon: 'calendar', label: 'Kalender' },
+] as const;
+const rootPages: ReadonlySet<Page> = new Set(tabs.map(tab => tab.id));
+const sectionParents: Partial<Record<Page, Page>> = {
+  offers: 'shopping', meals: 'recipes', discover: 'recipes', tasks: 'calendar',
+  'partner-notes': 'folders', memories: 'folders', wishlist: 'folders', 'date-events': 'folders',
+  family: 'folders', children: 'family', pets: 'family', places: 'folders', expenses: 'folders',
+  notes: 'settings', welcome: 'settings',
+};
+const labels: Partial<Record<Page, string>> = {
+  home: 'Heute', shopping: 'Einkauf', folders: 'Wir', recipes: 'Rezepte', calendar: 'Kalender',
+  family: 'Familie', settings: 'Profil', discover: 'Entdecken', meals: 'Essensplan',
+  offers: 'Angebote', tasks: 'Aufgaben', places: 'Orte', wishlist: 'Wunschlisten',
+};
+
+function sectionFor(page: Page): Page {
+  for (let section: Page | undefined = page; section; section = sectionParents[section]) {
+    if (rootPages.has(section)) return section;
+  }
+  return 'home';
+}
 type Profile = `masha` | `damian`;
 const profileKey = `together.profile.v1`;
 const shareKey = `together.recipe-share`;
@@ -52,7 +79,6 @@ export default function App() {
   const tasks = useHouseholdTasks({ userId: shopping.session?.user.id, household: shopping.household });
   const [sharedRecipe, setSharedRecipe] = useState<string | null>(readSharedRecipe);
   const [page, setPage] = useState<Page>(sharedRecipe ? `recipes` : new URLSearchParams(window.location.search).has(`calendar`) ? `calendar` : new URLSearchParams(window.location.search).has(`offers`) ? `offers` : `home`);
-  const [shoppingCategory, setShoppingCategory] = useState<ShoppingItem['category'] | null>(null);
   const [profile, setProfile] = useState<Profile | null>(readProfile);
   const [showLayoutDiagnostics, setShowLayoutDiagnostics] = useState(() => new URLSearchParams(window.location.search).get(`layout-debug`) === `1`);
   const diagnosticTaps = useRef<number[]>([]);
@@ -212,26 +238,21 @@ export default function App() {
   }
 
   const [history, setHistory] = useState<Page[]>([]);
-  const roots: Page[] = ['home', 'shopping', 'folders', 'places', 'more'];
-  const parent = history.at(-1) ?? (page === 'offers' ? 'shopping' : ['pets', 'partner-notes', 'wishlist', 'memories'].includes(page) ? 'folders' : 'more');
-  const labels: Partial<Record<Page, string>> = { home: 'Home', shopping: 'Shopping', offers: 'Offers', folders: 'Us', places: 'Places', more: 'More', recipes: 'Recipes', meals: 'Meals', tasks: 'Tasks', expenses: 'Expenses', 'date-events': 'Was geht?', calendar: 'Calendar', children: 'Children', pets: 'Pets', wishlist: 'Wishlist', memories: 'Shared Memories', 'partner-notes': 'Love Notes', notes: 'Personal notes', settings: 'Settings', search: 'Search', activity: 'Example updates', welcome: 'Welcome' };
-  const backLabel = labels[parent] ?? 'More';
+  const parent = history.at(-1) ?? sectionParents[page] ?? 'home';
+  const backLabel = labels[parent] ?? 'Heute';
   const goBack = () => navigate(parent, true);
 
   function navigate(next: Page, back = false) {
     if (page === 'partner-notes' && next !== page && loveNotesDirty && !window.confirm('Discard your unfinished note?')) return;
     if (next !== page) {
       if (back) setHistory(previous => previous.slice(0, -1));
-      else if (roots.includes(next)) setHistory([]);
+      else if (rootPages.has(next)) setHistory([]);
       else setHistory(previous => [...previous, page]);
     }
     if (next === `home`) meals.setWeekStart(monday());
-    if (next === `home` || next === `shopping`) setShoppingCategory(null);
     if (next === `children`) family.setKind(`child`);
     if (next === `pets`) family.setKind(`pet`);
     if (next === `recipes`) collections.setKind(`recipe`);
-    if (next === `meals`) { /* The meal plan is always scoped to its visible week. */ }
-    if (next === `tasks`) { /* Tasks refresh themselves while the household is open. */ }
     if (next === `wishlist`) collections.setKind(`wish`);
     if (next === `places`) collections.setKind(`place`);
     setPage(next);
@@ -239,14 +260,19 @@ export default function App() {
     appRef.current?.scrollTo({ top: 0, behavior: `instant` });
   }
 
-  const activeFolder = roots.includes(page) ? page : [...history].reverse().find(item => roots.includes(item)) ?? (page === 'offers' ? 'shopping' : ['pets', 'partner-notes', 'wishlist', 'memories'].includes(page) ? 'folders' : 'more');
+  const activeSection = page === 'settings' || page === 'notes' || page === 'welcome' || page === 'search'
+    ? sectionFor(history.at(0) ?? 'home')
+    : sectionFor(page);
 
   return <div className="app">
     {showLayoutDiagnostics && <LayoutDiagnostics />}
     <a className="skip-link" href="#main">Skip to content</a>
     <header className={`header${page === 'home' ? ' home-header' : ''}`}>
       <a className="wordmark" href={config.basePath} aria-label="Together — Home" onClick={event => { event.preventDefault(); const now = Date.now(); diagnosticTaps.current = [...diagnosticTaps.current.filter(time => now - time < 4000), now]; if (diagnosticTaps.current.length >= 5) { setShowLayoutDiagnostics(true); diagnosticTaps.current = []; } navigate(`home`); }}><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" /><span className="wordmark-copy"><span className="wordmark-name">{config.name}<i className={`wordmark-status${online ? `` : ` offline`}`} role="img" aria-label={online ? `Device online` : `Device offline`} /></span><small>Damian &amp; Masha</small></span></a>
-      <div className="header-tools">{profile ? <><button aria-label="Example updates" onClick={() => navigate(`activity`)}><Symbol name="bell" /></button><button className="header-avatar" aria-label="Open settings" title={`Hi, ${profile === `masha` ? `Masha` : `Damian`}`} onClick={() => navigate(`settings`)}>{profile === `masha` ? `M` : `D`}</button></> : <span className="edition">Your story starts here</span>}</div>
+      <div className="header-tools">{profile ? <>
+        <button aria-label="App durchsuchen" lang="de" onClick={() => navigate('search')}><Icon name="spark" /></button>
+        <button className="header-avatar" aria-label="Profil öffnen" lang="de" aria-current={page === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}>{profile === 'masha' ? 'M' : 'D'}</button>
+      </> : <span className="edition">Your story starts here</span>}</div>
     </header>
 
     <div className="page-scroll" ref={appRef}>
@@ -268,8 +294,8 @@ export default function App() {
         </div>
         <p className="small-print">Your name fills in the login. Shopping still needs your password.</p>
       </section> : <>
-      {([`folders`, `home`, `date-events`, `shopping`, `offers`, `recipes`, `meals`, `tasks`, `expenses`, `partner-notes`, `calendar`, `children`, `pets`, `wishlist`, `memories`, `places`, `activity`] as Page[]).includes(page) && <HouseholdPreview page={page as HouseholdPage} navigate={navigate} onBack={goBack} backLabel={backLabel} shopping={shopping} family={family} onNotesDirty={setLoveNotesDirty} collections={collections} meals={meals} tasks={tasks} viewer={profile ?? `masha`} shoppingCategory={shoppingCategory} sharedRecipe={sharedRecipe} onClearSharedRecipe={clearSharedRecipe} onShoppingCategory={category => { navigate(`shopping`); setShoppingCategory(category); }} />}
-      {page === `settings` && profile && <><button className="text-action navigation-back" onClick={goBack}>← {backLabel}</button><Settings signedIn={!!shopping.session} onSignOut={() => { if (!hasDraft || window.confirm(`Sign out and discard unfinished text? Your saved items stay in your home.`)) void shopping.signOut().then(success => { if (success) navigate(`shopping`); }); }} theme={theme} onThemeChange={changeTheme} name={profile === `masha` ? `Masha` : `Damian`} notificationsActive={!!shopping.household} poc={shopping.isPoc} busy={shopping.busy} onChangeName={() => { setProfile(null); setPage(`folders`); appRef.current?.scrollTo({ top: 0, behavior: `instant` }); }} onDeleteAccount={() => { if (window.confirm(`Permanently delete your account? This cannot be undone.`)) void shopping.deleteAccount(); }} /></>}
+      {isHouseholdPage(page) && <HouseholdPreview page={page} navigate={navigate} onBack={goBack} backLabel={backLabel} shopping={shopping} family={family} onNotesDirty={setLoveNotesDirty} collections={collections} meals={meals} tasks={tasks} viewer={profile ?? `masha`} sharedRecipe={sharedRecipe} onClearSharedRecipe={clearSharedRecipe} />}
+      {page === `settings` && profile && <><button className="text-action navigation-back" onClick={goBack}>← {backLabel}</button><Settings signedIn={!!shopping.session} onSignOut={() => { if (!hasDraft || window.confirm(`Sign out and discard unfinished text? Your saved items stay in your home.`)) void shopping.signOut().then(success => { if (success) navigate(`shopping`); }); }} theme={theme} onThemeChange={changeTheme} name={profile === `masha` ? `Masha` : `Damian`} notificationsActive={!!shopping.household} poc={shopping.isPoc} busy={shopping.busy} onOpenNotes={() => navigate('notes')} onOpenWelcome={() => navigate('welcome')} onChangeName={() => { setProfile(null); setHistory([]); setPage(`folders`); appRef.current?.scrollTo({ top: 0, behavior: `instant` }); }} onDeleteAccount={() => { if (window.confirm(`Permanently delete your account? This cannot be undone.`)) void shopping.deleteAccount(); }} /></>}
       {page === `welcome` && <><button className="text-action navigation-back" onClick={goBack}>← {backLabel}</button>
         <section className="hero welcome-hero" lang="en">
           <div className="hero-copy">
@@ -300,9 +326,6 @@ export default function App() {
             <button className="start-card note-card" onClick={() => navigate(`notes`)}>
               <span className="card-icon"><Icon name="note" /></span><span className="card-copy"><strong>A thought for later</strong><span>Keep a little something you don’t want to forget.</span></span><Icon name="arrow" />
             </button>
-            <button className="start-card create-card" onClick={() => navigate(`more`)}>
-              <span className="card-icon"><Icon name="spark" /></span><span className="card-copy"><strong>Your next idea</strong><span>Imagine what this space could become.</span></span><Icon name="arrow" />
-            </button>
           </div>
         </section>
         <aside className="gentle-note"><Icon name="heart" /><p>This is only the beginning. There’s just one rule:<br />make it something you’ll love together.</p></aside>
@@ -328,24 +351,14 @@ export default function App() {
         </article>)}</div>
       </section>}
 
-      {page === `more` && <section className="inner-page">
-        <p className="eyebrow">MAKE IT YOURS</p>
-        <h1>More<span>.</span></h1>
-        <div className="more-shortcuts" aria-label="More sections"><button className="start-card" onClick={() => navigate(`recipes`)}><Symbol name="recipe" /><strong>Recipes</strong><Icon name="arrow" /></button><button className="start-card" onClick={() => navigate(`meals`)}><Symbol name="plans" /><strong>Meals</strong><Icon name="arrow" /></button><button className="start-card" onClick={() => navigate(`tasks`)}><Symbol name="plans" /><strong>Tasks</strong><Icon name="arrow" /></button><button className="start-card" onClick={() => navigate(`expenses`)}><Symbol name="plans" /><strong>Expenses</strong><Icon name="arrow" /></button><button className="start-card" onClick={() => navigate(`calendar`)}><Symbol name="plans" /><strong>Calendar</strong><Icon name="arrow" /></button><button className="start-card" onClick={() => navigate(`children`)}><Symbol name="heart" /><strong>Children</strong><Icon name="arrow" /></button><button className="start-card" onClick={() => navigate(`settings`)}><Icon name="more" /><strong>Settings &amp; notifications</strong><Icon name="arrow" /></button><button className="start-card" onClick={() => navigate(`search`)}><Icon name="spark" /><strong>Search Together</strong><Icon name="arrow" /></button><button className="start-card" onClick={() => navigate(`notes`)}><Icon name="note" /><strong>Personal notes</strong><Icon name="arrow" /></button><button className="start-card create-card" onClick={() => navigate(`activity`)}><Symbol name="bell" /><strong>Example updates</strong><Icon name="arrow" /></button></div>
-        <p className="intro">You don’t need to know about computers. Just tell your agent what you’d like to change.</p>
-        <div className="help-card"><span className="card-icon"><Icon name="spark" /></span><h2>Say it in your own words</h2><p>Open your chat with your agent, tap the microphone on your keyboard, and describe your idea. After making the change, your agent will send you the app link and tell you where to find it.</p><blockquote>“I’d love a shared list of date ideas here.”</blockquote><p className="muted">You can speak Russian, English or German.</p></div>
-        <div className="help-card"><h2>A note for you</h2><button className="primary" onClick={() => navigate(`welcome`)}>Read your welcome</button></div>
-        <div className="local-label"><span />This is a little demo. Notes stay in this browser and aren’t shared with your partner yet.</div>
-        <p className="small-print">Clearing your browser data also removes these local notes. Other people using the same browser can read them.</p>
-      </section>}
       {page === `search` && <GlobalSearch shopping={shopping} collections={collections} tasks={tasks} localNotes={notes} onClose={goBack} />}
       </>}
     </main>
 
     {page !== `home` && page !== `tasks` && <footer className="footer"><span>Little things bring us closer.</span><span className="footer-heart">♡</span><span>Together · the beginning</span></footer>}
     </div>
-    {profile && <div className="bottom-nav-region" ref={navigationRegionRef}><nav ref={navigationRef} className="bottom-nav" aria-label="Main navigation" lang="en">
-      {([{ id: `home`, icon: `home`, label: `Home` }, { id: `shopping`, icon: `shopping`, label: `Shopping` }, { id: `folders`, icon: `heart`, label: `Us` }, { id: `places`, icon: `pin`, label: `Places` }, { id: `more`, icon: `more`, label: `More` }] as const).map(item => <button key={item.id} className={`${item.id === `folders` ? `nav-us ` : ``}${activeFolder === item.id ? `active` : ``}`} aria-current={activeFolder === item.id ? `page` : undefined} onClick={() => navigate(item.id)}><Symbol name={item.icon} /><span>{item.label}</span></button>)}
+    {profile && <div className="bottom-nav-region" ref={navigationRegionRef}><nav ref={navigationRef} className="bottom-nav" aria-label="Hauptnavigation" lang="de">
+      {tabs.map(item => <button key={item.id} className={`${item.id === 'folders' ? 'nav-us ' : ''}${activeSection === item.id ? 'active' : ''}`} aria-current={activeSection === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}><Symbol name={item.icon} /><span>{item.label}</span></button>)}
     </nav></div>}
   </div>;
 }

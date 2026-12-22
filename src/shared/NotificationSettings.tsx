@@ -112,7 +112,7 @@ export default function NotificationSettings({ active }: { active: boolean }) {
 
   if (!active) return null;
   return <section className="notification-settings" aria-labelledby="notification-settings-title">
-    <h2 id="notification-settings-title">Notifications</h2>
+    <h2 id="notification-settings-title" lang="de">Benachrichtigungen</h2>
     <p>Receive Shopping and task updates from your partner, even while Together is closed.</p>
     {!supported ? <p className="feedback error-message">This browser does not support Web Push. Use Together from your iPhone or Android Home Screen.</p>
       : loading ? <p role="status">Checking notification settings…</p>

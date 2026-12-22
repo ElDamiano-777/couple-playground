@@ -1,49 +1,60 @@
 import { Symbol, type SymbolName } from '../ui/Symbol';
 import './folders.css';
 
-export type FolderPage = `folders` | `home` | `shopping` | `offers` | `recipes` | `meals` | `tasks` | `expenses` | `partner-notes` | `calendar` | `pets` | `children` | `wishlist` | `places` | `memories`;
-type Navigate = (page: FolderPage) => void;
+const pages = [
+  'home', 'shopping', 'folders', 'recipes', 'calendar', 'offers', 'meals', 'discover',
+  'tasks', 'expenses', 'partner-notes', 'pets', 'children', 'family', 'wishlist',
+  'places', 'memories', 'date-events',
+] as const;
 
-export function HomeNavigation({ page, navigate }: { page: FolderPage; navigate: Navigate }) {
-  return <header className="home-navigation">
-    <p className="home-title">Home</p>
-    <nav className="home-sections" aria-label="Home sections">
-      {([
-        { page: `shopping`, title: `Shopping`, icon: `shopping` },
-        { page: `recipes`, title: `Recipes`, icon: `recipe` },
-        { page: `meals`, title: `Meals`, icon: `plans` },
-        { page: `tasks`, title: `Tasks`, icon: `plans` },
-        { page: `expenses`, title: `Expenses`, icon: `plans` },
-        { page: `partner-notes`, title: `Partner notes`, icon: `heart` },
-        { page: `calendar`, title: `Calendar`, icon: `calendar` },
-        { page: `children`, title: `Children`, icon: `family` },
-        { page: `pets`, title: `Pets`, icon: `pet` },
-      ] as const).map(item => <button key={item.page} aria-current={page === item.page ? `page` : undefined} onClick={() => navigate(item.page)}><Symbol name={item.icon} /><span>{item.title}</span></button>)}
-    </nav>
-  </header>;
+export type HouseholdPage = typeof pages[number];
+
+export function isHouseholdPage(page: string): page is HouseholdPage {
+  return pages.some(item => item === page);
 }
 
-export function FolderPages({ page, navigate }: { page: FolderPage; navigate: Navigate }) {
-  if (page !== `folders`) return null;
-  const cards: { page: FolderPage; title: string; detail: string; icon: SymbolName; color: string }[] = [
-    { page: `home`, title: `Home`, detail: `Shopping, recipes, children and pets`, icon: `home`, color: `violet` },
-    { page: `calendar`, title: `Calendar`, detail: `Google calendars you choose to share`, icon: `calendar`, color: `sage` },
-    { page: `meals`, title: `Meals`, detail: `Plan the week and shop from recipes`, icon: `plans`, color: `peach` },
-    { page: `tasks`, title: `Tasks`, detail: `Shared household tasks`, icon: `plans`, color: `violet` },
-    { page: `expenses`, title: `Expenses`, detail: `Keep shared spending simple`, icon: `plans`, color: `sage` },
-    { page: `partner-notes`, title: `Partner notes`, detail: `Short notes for each other`, icon: `heart`, color: `peach` },
-    { page: `wishlist`, title: `Wishlist`, detail: `Your wishes, in one place`, icon: `wishlist`, color: `peach` },
-    { page: `places`, title: `Places`, detail: `Places to remember together`, icon: `pin`, color: `sage` },
-  ];
-  return <section className="preview-page folder-page">
-    <p className="eyebrow">A PLACE FOR TWO</p>
-    <h1>Us<span>.</span></h1>
-    <p className="page-intro">Your shared home, wishes and places.</p>
-    <div className="folder-grid" aria-label="Our sections">
-      {cards.map(card => <button className={`folder-tile folder-${card.color}`} key={card.page} aria-label={card.title} onClick={() => navigate(card.page)}>
-        <Symbol name={card.icon} /><strong>{card.title}</strong><span className="folder-description">{card.detail}</span><span className="folder-open" aria-hidden="true">Open <Symbol name="arrow" /></span>
-      </button>)}
-    </div>
-  </section>;
+type Link = { page: HouseholdPage; label: string; icon: SymbolName };
+const sharedLinks: Link[] = [
+  { page: 'memories', label: 'Erinnerungen', icon: 'folder' },
+  { page: 'partner-notes', label: 'Love Notes', icon: 'heart' },
+  { page: 'wishlist', label: 'Wunschlisten', icon: 'wishlist' },
+  { page: 'date-events', label: 'Ausflugsideen', icon: 'calendar' },
+];
+const householdLinks: Link[] = [
+  { page: 'family', label: 'Familie', icon: 'family' },
+  { page: 'places', label: 'Orte', icon: 'pin' },
+  { page: 'expenses', label: 'Gemeinsame Ausgaben', icon: 'plans' },
+];
+const familyLinks: Link[] = [
+  { page: 'children', label: 'Kinder', icon: 'family' },
+  { page: 'pets', label: 'Haustiere', icon: 'pet' },
+];
+
+export function SectionLinks({ links, navigate, unread = 0 }: {
+  links: Link[];
+  navigate: (page: HouseholdPage) => void;
+  unread?: number;
+}) {
+  return <ul className="section-links" lang="de">
+    {links.map(({ page, label, icon }) => <li key={page}>
+      <button type="button" onClick={() => navigate(page)}>
+        <span className="dashboard-icon"><Symbol name={icon} /></span>
+        <span className="section-link-label">{label}</span>
+        {page === 'partner-notes' && unread > 0 && <span className="love-note-count">{unread} neu</span>}
+        <span className="home-arrow" aria-hidden="true">›</span>
+      </button>
+    </li>)}
+  </ul>;
 }
-export default FolderPages;
+
+export function OurSections({ navigate, unread }: { navigate: (page: HouseholdPage) => void; unread: number }) {
+  return <>
+    <SectionLinks links={sharedLinks} navigate={navigate} unread={unread} />
+    <h2 className="section-list-heading" lang="de">Haushalt</h2>
+    <SectionLinks links={householdLinks} navigate={navigate} />
+  </>;
+}
+
+export function FamilySections({ navigate }: { navigate: (page: HouseholdPage) => void }) {
+  return <SectionLinks links={familyLinks} navigate={navigate} />;
+}
